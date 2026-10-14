@@ -5,6 +5,8 @@
     <!-- Scanning is optional: manual entry works on devices without a camera. -->
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Reminders. Requested only when the user turns reminders on (Android 13+). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- ML Kit's bundled text model works offline. These come only from its usage-logging library;
          removing them keeps ExpirySnap fully offline. -->

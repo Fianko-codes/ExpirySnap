@@ -111,4 +111,10 @@ dependencies {
 
   // On-device text recognition (bundled Latin model; no network or Play Services download)
   implementation(libs.mlkit.text.recognition)
+
+  // Reminders: periodic background checks and locally stored preferences
+  implementation(libs.androidx.work.runtime.ktx)
+  implementation(libs.androidx.datastore.preferences)
+  testImplementation(libs.androidx.work.testing)
+  androidTestImplementation(libs.androidx.work.testing)
 }

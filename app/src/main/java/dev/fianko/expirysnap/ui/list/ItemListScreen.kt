@@ -34,6 +34,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.icons.outlined.Warning
@@ -95,6 +96,7 @@ import dev.fianko.expirysnap.domain.ItemStatus
 import dev.fianko.expirysnap.domain.SectionKind
 import dev.fianko.expirysnap.domain.buildItemList
 import dev.fianko.expirysnap.theme.ExpirySnapTheme
+import dev.fianko.expirysnap.ui.settings.ReminderStatus
 import java.time.Instant
 import java.time.LocalDate
 
@@ -110,6 +112,8 @@ fun ItemListRoute(
   onAddItem: () -> Unit,
   onScanItem: () -> Unit,
   onEditItem: (Long) -> Unit,
+  reminderStatus: ReminderStatus = ReminderStatus.OFF,
+  onOpenSettings: () -> Unit = {},
 ) {
   val state by viewModel.uiState.collectAsStateWithLifecycle()
   val snackbarHostState = remember { SnackbarHostState() }
@@ -149,6 +153,8 @@ fun ItemListRoute(
           onDelete = viewModel::delete,
         )
       },
+    reminderStatus = reminderStatus,
+    onOpenSettings = onOpenSettings,
   )
 }
 
@@ -181,6 +187,8 @@ internal fun ItemListScreen(
   onRetry: () -> Unit,
   rowActions: ItemRowActions,
   modifier: Modifier = Modifier,
+  reminderStatus: ReminderStatus = ReminderStatus.OFF,
+  onOpenSettings: () -> Unit = {},
 ) {
   BackHandler(enabled = state.isSearchActive) { onSearchActiveChange(false) }
 
@@ -193,7 +201,12 @@ internal fun ItemListScreen(
       if (state.isSearchActive) {
         SearchTopBar(query = state.query, onQueryChange = onQueryChange, onClose = { onSearchActiveChange(false) })
       } else {
-        ListTopBar(showSearch = showControls, onSearchClick = { onSearchActiveChange(true) })
+        ListTopBar(
+          showSearch = showControls,
+          onSearchClick = { onSearchActiveChange(true) },
+          reminderStatus = reminderStatus,
+          onOpenSettings = onOpenSettings,
+        )
       }
     },
     floatingActionButton = {
@@ -268,13 +281,35 @@ internal fun ItemListScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ListTopBar(showSearch: Boolean, onSearchClick: () -> Unit) {
+private fun ListTopBar(
+  showSearch: Boolean,
+  onSearchClick: () -> Unit,
+  reminderStatus: ReminderStatus,
+  onOpenSettings: () -> Unit,
+) {
   TopAppBar(
     title = { Text(stringResource(R.string.app_name)) },
     actions = {
       if (showSearch) {
         IconButton(onClick = onSearchClick) {
           Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.list_search))
+        }
+      }
+      IconButton(onClick = onOpenSettings) {
+        when (reminderStatus) {
+          ReminderStatus.ON ->
+            Icon(Icons.Filled.Notifications, contentDescription = stringResource(R.string.home_settings_reminders_on))
+          ReminderStatus.OFF ->
+            Icon(
+              painterResource(R.drawable.ic_notifications_off),
+              contentDescription = stringResource(R.string.home_settings_reminders_off),
+            )
+          ReminderStatus.BLOCKED ->
+            Icon(
+              painterResource(R.drawable.ic_notifications_off),
+              contentDescription = stringResource(R.string.home_settings_reminders_blocked),
+              tint = ExpirySnapTheme.extendedColors.warning,
+            )
         }
       }
     },

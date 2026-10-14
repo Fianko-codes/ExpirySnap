@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_title">Settings</string>
+
+    <!-- Home top bar button that opens Settings; the description includes the reminder state. -->
+    <string name="home_settings_reminders_on">Settings. Reminders on</string>
+    <string name="home_settings_reminders_off">Settings. Reminders off</string>
+    <string name="home_settings_reminders_blocked">Settings. Reminders are on but notifications are blocked</string>
+
+    <!-- Reminders section -->
+    <string name="settings_section_reminders">Reminders</string>
+    <string name="settings_reminders_switch">Expiry reminders</string>
+    <string name="settings_reminders_switch_summary">Get a notification before saved food dates</string>
+    <string name="settings_intervals_title">Remind me</string>
+    <string name="settings_interval_seven_days">7 days before</string>
+    <string name="settings_interval_three_days">3 days before</string>
+    <string name="settings_interval_one_day">1 day before</string>
+    <string name="settings_interval_on_date">On the recorded date</string>
+    <string name="settings_intervals_none">Choose at least one time to get reminders.</string>
+    <string name="settings_intervals_disabled_hint">Turn on reminders to choose when they arrive.</string>
+
+    <!-- Shown when reminders are on but Android can't show them. -->
+    <string name="settings_blocked_permission">Reminders can\'t appear because notifications aren\'t allowed for ExpirySnap. Your saved items aren\'t affected.</string>
+    <string name="settings_blocked_app">Notifications are turned off for ExpirySnap, so reminders can\'t appear. Your saved items aren\'t affected.</string>
+    <string name="settings_blocked_channel">The Expiry reminders notification category is turned off, so reminders can\'t appear.</string>
+    <string name="settings_action_allow">Allow notifications</string>
+    <string name="settings_action_open_settings">Open notification settings</string>
+
+    <!-- Notifications section -->
+    <string name="settings_section_notifications">Notifications</string>
+    <string name="settings_permission_title">Notification permission</string>
+    <string name="settings_permission_allowed">Allowed</string>
+    <string name="settings_permission_not_allowed">Not allowed</string>
+    <string name="settings_permission_app_blocked">Turned off in system settings</string>
+    <string name="settings_permission_channel_blocked">Expiry reminders turned off in system settings</string>
+    <string name="settings_test_button">Send test notification</string>
+    <string name="settings_test_unavailable">Allow notifications to send a test.</string>
+    <string name="settings_test_sent">Test notification sent</string>
+    <string name="settings_test_blocked">Couldn\'t send: notifications are blocked</string>
+    <string name="settings_save_failed">Couldn\'t save your settings. Try again.</string>
+
+    <string name="settings_reminders_note">Reminders are approximate. Android may delay notifications to conserve battery.</string>
+</resources>

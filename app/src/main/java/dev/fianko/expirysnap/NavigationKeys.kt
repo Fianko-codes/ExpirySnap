@@ -16,3 +16,6 @@ data class ItemEditor(val itemId: Long? = null, val scan: DateScanResult? = null
 
 /** Camera scan of a package's printed date. [itemName] is carried through to the editor. */
 @Serializable data class Scanner(val itemName: String = "") : NavKey
+
+/** Reminder and notification settings. */
+@Serializable data object Settings : NavKey

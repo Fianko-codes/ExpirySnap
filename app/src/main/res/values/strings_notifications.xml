@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Notification channel, shown in system settings -->
+    <string name="reminder_channel_name">Expiry reminders</string>
+    <string name="reminder_channel_description">Reminders about saved food dates</string>
+
+    <!-- One item with an expiry or use-by date. %1$s is the item name. Wording states the recorded
+         date only; it never claims the food is safe or unsafe. -->
+    <plurals name="reminder_single_days_remaining">
+        <item quantity="one">%1$s has %2$d day remaining</item>
+        <item quantity="other">%1$s has %2$d days remaining</item>
+    </plurals>
+    <string name="reminder_single_expiry_today">%1$s\'s expiry date is today</string>
+    <string name="reminder_single_use_by_today">%1$s\'s use-by date is today</string>
+    <!-- %1$s is a date such as "October 17". -->
+    <string name="reminder_single_expiry_body">Its recorded expiry date is %1$s.</string>
+    <string name="reminder_single_use_by_body">Its recorded use-by date is %1$s.</string>
+
+    <!-- One item with a best-before date. Best-before is about quality, so nothing here implies the
+         food becomes unsafe. -->
+    <plurals name="reminder_single_best_before_in_days">
+        <item quantity="one">%1$s\'s best-before date is in %2$d day</item>
+        <item quantity="other">%1$s\'s best-before date is in %2$d days</item>
+    </plurals>
+    <string name="reminder_single_best_before_tomorrow">%1$s\'s best-before date is tomorrow</string>
+    <string name="reminder_single_best_before_today">%1$s\'s best-before date is today</string>
+    <string name="reminder_single_best_before_body">Review this item\'s recorded quality date.</string>
+
+    <!-- Several items grouped into one notification -->
+    <plurals name="reminder_grouped_title">
+        <item quantity="one">%d food date is approaching</item>
+        <item quantity="other">%d food dates are approaching</item>
+    </plurals>
+    <string name="reminder_grouped_body">Check your saved items in ExpirySnap.</string>
+    <!-- One line per item in the expanded group. %1$s is the item name, %2$s the kind of date. -->
+    <plurals name="reminder_line_in_days">
+        <item quantity="one">%1$s · %2$s in %3$d day</item>
+        <item quantity="other">%1$s · %2$s in %3$d days</item>
+    </plurals>
+    <string name="reminder_line_tomorrow">%1$s · %2$s tomorrow</string>
+    <string name="reminder_line_today">%1$s · %2$s today</string>
+    <string name="reminder_date_kind_expiry">expiry date</string>
+    <string name="reminder_date_kind_use_by">use-by date</string>
+    <string name="reminder_date_kind_best_before">best-before date</string>
+    <!-- Shown under the expanded group when not every item fits. -->
+    <plurals name="reminder_grouped_more">
+        <item quantity="one">+%d more</item>
+        <item quantity="other">+%d more</item>
+    </plurals>
+
+    <!-- Test notification sent from Settings -->
+    <string name="reminder_test_title">Test reminder</string>
+    <string name="reminder_test_body">ExpirySnap reminders will appear like this.</string>
+</resources>

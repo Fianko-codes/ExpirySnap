@@ -14,6 +14,9 @@ interface FoodItemDao {
   @Query("SELECT * FROM food_items WHERE id = :id")
   suspend fun getById(id: Long): FoodItemEntity?
 
+  @Query("SELECT * FROM food_items WHERE status = :status AND date_epoch_day BETWEEN :fromEpochDay AND :toEpochDay")
+  suspend fun getByStatusInDateRange(status: String, fromEpochDay: Long, toEpochDay: Long): List<FoodItemEntity>
+
   /** Returns the new row id. Aborts if [item] reuses an existing id. */
   @Insert suspend fun insert(item: FoodItemEntity): Long
 

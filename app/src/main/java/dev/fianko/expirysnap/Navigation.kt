@@ -1,6 +1,7 @@
 package dev.fianko.expirysnap
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavBackStack
@@ -10,6 +11,7 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import dev.fianko.expirysnap.camera.ScannerCamera
+import dev.fianko.expirysnap.notifications.ReminderTarget
 import dev.fianko.expirysnap.ocr.MlKitTextRecognizer
 import dev.fianko.expirysnap.ui.editor.ItemEditorRoute
 import dev.fianko.expirysnap.ui.editor.ItemEditorViewModel
@@ -17,10 +19,24 @@ import dev.fianko.expirysnap.ui.list.ItemListRoute
 import dev.fianko.expirysnap.ui.list.ItemListViewModel
 import dev.fianko.expirysnap.ui.scanner.ScannerRoute
 import dev.fianko.expirysnap.ui.scanner.ScannerViewModel
+import dev.fianko.expirysnap.ui.settings.SettingsRoute
+import dev.fianko.expirysnap.ui.settings.SettingsViewModel
+import dev.fianko.expirysnap.ui.settings.rememberReminderStatus
 
+/**
+ * App navigation. [reminderTarget] is a tapped reminder notification still to be shown; once it
+ * has been, [onReminderTargetShown] is called.
+ */
 @Composable
-fun MainNavigation(container: AppContainer) {
+fun MainNavigation(container: AppContainer, reminderTarget: ReminderTarget? = null, onReminderTargetShown: () -> Unit = {}) {
   val backStack = rememberNavBackStack(Home)
+
+  LaunchedEffect(reminderTarget) {
+    if (reminderTarget != null) {
+      backStack.showReminderTarget(reminderTarget)
+      onReminderTargetShown()
+    }
+  }
 
   NavDisplay(
     backStack = backStack,
@@ -35,6 +51,8 @@ fun MainNavigation(container: AppContainer) {
             onAddItem = { backStack.openEditor(ItemEditor()) },
             onScanItem = { backStack.openScanner(Scanner()) },
             onEditItem = { id -> backStack.openEditor(ItemEditor(id)) },
+            reminderStatus = rememberReminderStatus(container.reminderSettings, container.reminderNotifier),
+            onOpenSettings = { backStack.openSettings() },
           )
         }
         entry<ItemEditor> { key ->
@@ -58,8 +76,37 @@ fun MainNavigation(container: AppContainer) {
             onClose = { if (backStack.lastOrNull() == key) backStack.popIfNotRoot() },
           )
         }
+        entry<Settings> {
+          SettingsRoute(
+            viewModel =
+              viewModel { SettingsViewModel(container.reminderSettings, container.reminderScheduler, container.reminderNotifier) },
+            onBack = { if (backStack.lastOrNull() == Settings) backStack.popIfNotRoot() },
+          )
+        }
       },
   )
+}
+
+/**
+ * Shows what a tapped reminder points to. Settings is closed, since it holds no unsaved input. An
+ * open editor or scanner is kept (underneath the item, or still showing for the item list) so the
+ * user's unsaved work is never discarded.
+ */
+internal fun MutableList<NavKey>.showReminderTarget(target: ReminderTarget) {
+  while (size > 1 && lastOrNull() == Settings) removeAt(lastIndex)
+  if (target is ReminderTarget.Item) {
+    val editor = ItemEditor(target.itemId)
+    if (lastOrNull() != editor) {
+      // Keys must be unique in the back stack, so an older copy of this editor is dropped first.
+      remove(editor)
+      add(editor)
+    }
+  }
+}
+
+/** Ignores repeated taps that would stack several settings screens. */
+private fun NavBackStack<NavKey>.openSettings() {
+  if (lastOrNull() == Home) add(Settings)
 }
 
 /** Ignores repeated taps that would stack several editors. */
