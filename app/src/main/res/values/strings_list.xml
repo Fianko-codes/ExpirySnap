@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Top bar and search -->
+    <string name="list_search">Search</string>
+    <string name="list_search_placeholder">Search items</string>
+    <string name="list_search_clear">Clear search</string>
+    <string name="list_add_item">Add item</string>
+
+    <!-- Filters -->
+    <string name="list_filter_active">Active</string>
+    <string name="list_filter_expired">Expired</string>
+    <string name="list_filter_consumed">Consumed</string>
+    <string name="list_filter_discarded">Discarded</string>
+    <!-- Filter chip label, e.g. "Expired · 2". -->
+    <string name="list_filter_chip_label">%1$s · %2$d</string>
+    <plurals name="list_filter_chip_description">
+        <item quantity="one">%1$s, %2$d item</item>
+        <item quantity="other">%1$s, %2$d items</item>
+    </plurals>
+
+    <!-- Sections -->
+    <string name="list_section_expired">Expired</string>
+    <string name="list_section_expiring_soon">Expiring soon</string>
+    <string name="list_section_later">Later</string>
+    <!-- Section header, e.g. "Expiring soon · 3". -->
+    <string name="list_section_header">%1$s · %2$d</string>
+    <plurals name="list_section_header_description">
+        <item quantity="one">%1$s, %2$d item</item>
+        <item quantity="other">%1$s, %2$d items</item>
+    </plurals>
+
+    <!-- Item row -->
+    <!-- Date type and formatted date, e.g. "Use by · 18 Oct 2026". -->
+    <string name="list_item_date_line">%1$s · %2$s</string>
+    <string name="list_item_edit">Edit</string>
+    <string name="list_item_more_options">More options for %1$s</string>
+    <string name="list_action_mark_consumed">Mark as consumed</string>
+    <string name="list_action_mark_discarded">Mark as discarded</string>
+    <string name="list_action_restore">Move back to active</string>
+
+    <!-- Snackbar messages -->
+    <string name="list_message_deleted">“%1$s” deleted</string>
+    <string name="list_message_consumed">“%1$s” marked as consumed</string>
+    <string name="list_message_discarded">“%1$s” marked as discarded</string>
+    <string name="list_message_restored">“%1$s” moved back to active</string>
+    <string name="list_message_action_failed">Couldn\'t complete that action. Try again.</string>
+
+    <!-- Load error -->
+    <string name="list_load_error_title">Couldn\'t load your items</string>
+    <string name="list_load_error_body">Something went wrong while reading your saved items.</string>
+
+    <!-- First run -->
+    <string name="list_first_run_title">Track what\'s in your kitchen</string>
+    <string name="list_first_run_body">Add food with its expiry, use-by or best-before date to see what needs using first.</string>
+    <string name="list_first_run_action">Add your first item</string>
+
+    <!-- Empty results -->
+    <string name="list_empty_query">No items match “%1$s”</string>
+    <string name="list_empty_active">Nothing active right now</string>
+    <string name="list_empty_expired">Nothing has expired</string>
+    <string name="list_empty_consumed">No consumed items yet</string>
+    <string name="list_empty_discarded">No discarded items</string>
+</resources>

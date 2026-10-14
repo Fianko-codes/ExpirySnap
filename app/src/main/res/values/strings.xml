@@ -1,3 +1,33 @@
 <resources>
     <string name="app_name">ExpirySnap</string>
+
+    <!-- Date types -->
+    <string name="date_type_expiry">Expiry</string>
+    <string name="date_type_use_by">Use by</string>
+    <string name="date_type_best_before">Best before</string>
+
+    <!-- Item status -->
+    <string name="status_consumed">Consumed</string>
+    <string name="status_discarded">Discarded</string>
+    <string name="expires_today">Expires today</string>
+    <string name="best_before_today">Best before today</string>
+    <plurals name="days_left">
+        <item quantity="one">%d day left</item>
+        <item quantity="other">%d days left</item>
+    </plurals>
+    <plurals name="expired_days_ago">
+        <item quantity="one">Expired %d day ago</item>
+        <item quantity="other">Expired %d days ago</item>
+    </plurals>
+    <plurals name="past_best_before_days_ago">
+        <item quantity="one">%d day past</item>
+        <item quantity="other">%d days past</item>
+    </plurals>
+
+    <!-- Common actions -->
+    <string name="action_back">Back</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_retry">Try again</string>
+    <string name="action_undo">Undo</string>
 </resources>

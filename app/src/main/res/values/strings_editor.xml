@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Top bar -->
+    <string name="editor_title_add">Add item</string>
+    <string name="editor_title_edit">Edit item</string>
+    <string name="editor_close">Close</string>
+
+    <!-- Name -->
+    <string name="editor_name_label">Item name</string>
+    <string name="editor_name_placeholder">e.g. Greek yogurt</string>
+    <string name="editor_name_error_blank">Enter a name</string>
+    <plurals name="editor_name_error_too_long">
+        <item quantity="one">Use %d character or fewer</item>
+        <item quantity="other">Use %d characters or fewer</item>
+    </plurals>
+
+    <!-- Date type -->
+    <string name="editor_date_type_label">Date on package</string>
+    <string name="editor_date_type_help_expiry">Use before this date.</string>
+    <string name="editor_date_type_help_use_by">Safety date. Don\'t eat after this date.</string>
+    <string name="editor_date_type_help_best_before">Quality date. Food may still be fine after it — check before eating.</string>
+
+    <!-- Date -->
+    <string name="editor_date_label">Date</string>
+    <string name="editor_date_placeholder">Select a date</string>
+    <string name="editor_date_choose">Choose date</string>
+    <string name="editor_date_none">No date selected</string>
+    <string name="editor_date_error_missing">Choose a date</string>
+    <plurals name="editor_date_error_out_of_range">
+        <item quantity="one">Choose a date within %d year of today</item>
+        <item quantity="other">Choose a date within %d years of today</item>
+    </plurals>
+    <string name="editor_date_in_past">This date has already passed</string>
+    <!-- Spoken state of the date field: the selected date followed by a hint or error. -->
+    <string name="editor_date_state_with_note">%1$s. %2$s</string>
+    <string name="editor_date_picker_ok">OK</string>
+
+    <!-- Save -->
+    <string name="editor_save_add">Save item</string>
+    <string name="editor_save_edit">Save changes</string>
+
+    <!-- Errors -->
+    <string name="editor_error_save">Couldn\'t save. Try again.</string>
+    <string name="editor_error_delete">Couldn\'t delete. Try again.</string>
+    <string name="editor_error_not_found">This item no longer exists</string>
+    <string name="editor_error_load_failed">Couldn\'t load this item</string>
+    <string name="editor_go_back">Go back</string>
+
+    <!-- Dialogs -->
+    <string name="editor_discard_title">Discard changes?</string>
+    <string name="editor_discard_text">Your changes won\'t be saved.</string>
+    <string name="editor_discard_confirm">Discard</string>
+    <string name="editor_discard_keep">Keep editing</string>
+    <string name="editor_delete_title">Delete “%1$s”?</string>
+    <string name="editor_delete_title_unnamed">Delete this item?</string>
+    <string name="editor_delete_text">This item will be removed permanently.</string>
+</resources>
