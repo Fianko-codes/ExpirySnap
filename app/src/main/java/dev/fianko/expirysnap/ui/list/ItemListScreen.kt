@@ -50,6 +50,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -71,6 +72,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -96,11 +98,19 @@ import dev.fianko.expirysnap.theme.ExpirySnapTheme
 import java.time.Instant
 import java.time.LocalDate
 
-/** Space below the last row so it can scroll clear of the extended FAB (56dp + 16dp margin + 16dp gap). */
-private val FabClearance = 88.dp
+/**
+ * Space below the last row so it can scroll clear of the FAB stack (56dp extended FAB + 16dp gap +
+ * 40dp small FAB + 16dp margin + 16dp gap).
+ */
+private val FabClearance = 144.dp
 
 @Composable
-fun ItemListRoute(viewModel: ItemListViewModel, onAddItem: () -> Unit, onEditItem: (Long) -> Unit) {
+fun ItemListRoute(
+  viewModel: ItemListViewModel,
+  onAddItem: () -> Unit,
+  onScanItem: () -> Unit,
+  onEditItem: (Long) -> Unit,
+) {
   val state by viewModel.uiState.collectAsStateWithLifecycle()
   val snackbarHostState = remember { SnackbarHostState() }
 
@@ -124,6 +134,7 @@ fun ItemListRoute(viewModel: ItemListViewModel, onAddItem: () -> Unit, onEditIte
     state = state,
     snackbarHostState = snackbarHostState,
     onAddItem = onAddItem,
+    onScanItem = onScanItem,
     onEditItem = onEditItem,
     onFilterChange = viewModel::onFilterChange,
     onQueryChange = viewModel::onQueryChange,
@@ -162,6 +173,7 @@ internal fun ItemListScreen(
   state: ItemListUiState,
   snackbarHostState: SnackbarHostState,
   onAddItem: () -> Unit,
+  onScanItem: () -> Unit,
   onEditItem: (Long) -> Unit,
   onFilterChange: (ItemFilter) -> Unit,
   onQueryChange: (String) -> Unit,
@@ -186,12 +198,21 @@ internal fun ItemListScreen(
     },
     floatingActionButton = {
       if (showControls) {
-        // The content-slot overload: the animated text/icon overload left the label out of the
-        // accessibility tree on device, making the primary action unlabeled for TalkBack.
-        ExtendedFloatingActionButton(onClick = onAddItem) {
-          Icon(Icons.Filled.Add, contentDescription = null)
-          Spacer(Modifier.width(12.dp))
-          Text(stringResource(R.string.list_add_item))
+        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+          SmallFloatingActionButton(
+            onClick = onAddItem,
+            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+          ) {
+            Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.list_add_item_manually_description))
+          }
+          // The content-slot overload: the animated text/icon overload left the label out of the
+          // accessibility tree on device, making the primary action unlabeled for TalkBack.
+          ExtendedFloatingActionButton(onClick = onScanItem) {
+            Icon(painterResource(R.drawable.ic_photo_camera), contentDescription = null)
+            Spacer(Modifier.width(12.dp))
+            Text(stringResource(R.string.list_scan_item))
+          }
         }
       }
     },
@@ -202,7 +223,7 @@ internal fun ItemListScreen(
         Box(Modifier.fillMaxSize().padding(innerPadding), contentAlignment = Alignment.Center) {
           CircularProgressIndicator()
         }
-      state.isFirstRun -> FirstRunState(onAddItem = onAddItem, modifier = Modifier.padding(innerPadding))
+      state.isFirstRun -> FirstRunState(onScanItem = onScanItem, onAddItem = onAddItem, modifier = Modifier.padding(innerPadding))
       else -> {
         val layoutDirection = LocalLayoutDirection.current
         val bottomInset = innerPadding.calculateBottomPadding()
@@ -414,7 +435,7 @@ private fun CenteredContent(modifier: Modifier = Modifier, content: @Composable 
 }
 
 @Composable
-private fun FirstRunState(onAddItem: () -> Unit, modifier: Modifier = Modifier) {
+private fun FirstRunState(onScanItem: () -> Unit, onAddItem: () -> Unit, modifier: Modifier = Modifier) {
   CenteredContent(modifier) {
     Box(
       modifier = Modifier.size(72.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
@@ -443,10 +464,20 @@ private fun FirstRunState(onAddItem: () -> Unit, modifier: Modifier = Modifier) 
       textAlign = TextAlign.Center,
     )
     Spacer(Modifier.height(24.dp))
-    Button(onClick = onAddItem, contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {
+    Button(onClick = onScanItem, contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {
+      Icon(
+        painter = painterResource(R.drawable.ic_photo_camera),
+        contentDescription = null,
+        modifier = Modifier.size(ButtonDefaults.IconSize),
+      )
+      Spacer(Modifier.size(ButtonDefaults.IconSpacing))
+      Text(stringResource(R.string.list_scan_item))
+    }
+    Spacer(Modifier.height(12.dp))
+    OutlinedButton(onClick = onAddItem, contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {
       Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
       Spacer(Modifier.size(ButtonDefaults.IconSpacing))
-      Text(stringResource(R.string.list_first_run_action))
+      Text(stringResource(R.string.list_add_manually))
     }
   }
 }
@@ -560,6 +591,7 @@ private fun PreviewScreen(state: ItemListUiState) {
       state = state,
       snackbarHostState = remember { SnackbarHostState() },
       onAddItem = {},
+      onScanItem = {},
       onEditItem = {},
       onFilterChange = {},
       onQueryChange = {},

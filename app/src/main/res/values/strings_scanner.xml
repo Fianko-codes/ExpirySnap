@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Camera overlay -->
+    <string name="scanner_close">Close scanner</string>
+    <string name="scanner_torch_turn_on">Turn on flashlight</string>
+    <string name="scanner_torch_turn_off">Turn off flashlight</string>
+    <string name="scanner_capture">Capture</string>
+    <string name="scanner_guide">Point your camera at the expiry date</string>
+    <string name="scanner_starting">Starting camera…</string>
+    <string name="scanner_reading">Reading date…</string>
+
+    <!-- Camera permission -->
+    <string name="scanner_permission_title">Allow camera to scan dates</string>
+    <string name="scanner_permission_body">ExpirySnap can read the date printed on a package so you don\'t have to type it.</string>
+    <string name="scanner_permission_point_purpose">The camera is used only to read the printed date</string>
+    <string name="scanner_permission_point_no_photos">Photos aren\'t saved</string>
+    <string name="scanner_permission_point_offline">Everything stays on your phone</string>
+    <string name="scanner_permission_blocked">Camera access is turned off for ExpirySnap. Open Settings, tap Permissions, then allow Camera.</string>
+    <string name="scanner_permission_allow">Allow camera</string>
+    <string name="scanner_permission_open_settings">Open settings</string>
+
+    <!-- Problems -->
+    <string name="scanner_problem_camera_unavailable_title">Camera unavailable</string>
+    <string name="scanner_problem_camera_unavailable_body">The camera couldn\'t be started. You can still add the item by hand.</string>
+    <string name="scanner_problem_capture_failed_title">Couldn\'t take the photo</string>
+    <string name="scanner_problem_capture_failed_body">Hold the phone steady and try again.</string>
+    <string name="scanner_problem_recognition_failed_title">Couldn\'t read the photo</string>
+    <string name="scanner_problem_recognition_failed_body">Something went wrong reading the text. Try again.</string>
+    <string name="scanner_problem_no_text_title">No text found</string>
+    <string name="scanner_problem_no_text_body">Make sure the label is in focus and well lit. Try the flashlight for shiny packaging.</string>
+    <string name="scanner_problem_no_dates_title">No date found</string>
+    <string name="scanner_problem_no_dates_body">We could read text, but no date. Fill the frame with the date and try again.</string>
+    <string name="scanner_problem_only_production_title">Only a manufacturing date found</string>
+    <string name="scanner_problem_only_production_body">Manufacturing and packing dates aren\'t used as expiry dates. Look for EXP, USE BY or BEST BEFORE, or enter the date yourself.</string>
+    <string name="scanner_problem_only_invalid_title">Date couldn\'t be used</string>
+    <string name="scanner_problem_only_invalid_body">The date we read isn\'t a real calendar date (for example 31 February). Try again or enter it yourself.</string>
+    <string name="scanner_ignored_dates">Ignored dates</string>
+    <string name="scanner_invalid_dates">Dates read</string>
+    <!-- A date found on the package with its label, e.g. "MFG · 12/08/2026". -->
+    <string name="scanner_labelled_date">%1$s · %2$s</string>
+    <string name="scanner_label_manufactured">MFG</string>
+    <string name="scanner_label_packed">Packed</string>
+    <string name="scanner_show_text">Show scanned text</string>
+    <string name="scanner_hide_text">Hide scanned text</string>
+    <string name="scanner_action_enter_manually">Enter manually</string>
+    <string name="scanner_action_close">Close</string>
+</resources>

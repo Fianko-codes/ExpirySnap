@@ -83,6 +83,11 @@ import dev.fianko.expirysnap.domain.MAX_NAME_LENGTH
 import dev.fianko.expirysnap.domain.MAX_YEARS_FROM_TODAY
 import dev.fianko.expirysnap.domain.NameError
 import dev.fianko.expirysnap.domain.datePickerMillisToLocalDate
+import dev.fianko.expirysnap.domain.scan.DateCandidate
+import dev.fianko.expirysnap.domain.scan.DateLabel
+import dev.fianko.expirysnap.domain.scan.DateScanResult
+import dev.fianko.expirysnap.domain.scan.OrderSource
+import dev.fianko.expirysnap.domain.scan.ScannedDate
 import dev.fianko.expirysnap.domain.toDatePickerMillis
 import dev.fianko.expirysnap.theme.ExpirySnapTheme
 import dev.fianko.expirysnap.ui.common.formatDate
@@ -90,7 +95,7 @@ import dev.fianko.expirysnap.ui.common.label
 import java.time.LocalDate
 
 @Composable
-fun ItemEditorRoute(viewModel: ItemEditorViewModel, onClose: () -> Unit) {
+fun ItemEditorRoute(viewModel: ItemEditorViewModel, onClose: () -> Unit, onRescan: (itemName: String) -> Unit = {}) {
   val state by viewModel.uiState.collectAsStateWithLifecycle()
   val snackbarHostState = remember { SnackbarHostState() }
 
@@ -118,6 +123,10 @@ fun ItemEditorRoute(viewModel: ItemEditorViewModel, onClose: () -> Unit) {
     onSave = viewModel::save,
     onDelete = viewModel::delete,
     onClose = onClose,
+    onScanCandidateSelected = viewModel::onScanCandidateSelected,
+    // Rescanning is an explicit choice, so it skips the unsaved-changes prompt; the typed name is
+    // carried over to the next scan.
+    onRescan = { onRescan(state.name) },
   )
 }
 
@@ -133,6 +142,8 @@ internal fun ItemEditorScreen(
   onDelete: () -> Unit,
   onClose: () -> Unit,
   modifier: Modifier = Modifier,
+  onScanCandidateSelected: (Int) -> Unit = {},
+  onRescan: () -> Unit = {},
 ) {
   var showDiscardDialog by rememberSaveable { mutableStateOf(false) }
   var showDeleteDialog by rememberSaveable { mutableStateOf(false) }
@@ -145,7 +156,17 @@ internal fun ItemEditorScreen(
     modifier = modifier,
     topBar = {
       TopAppBar(
-        title = { Text(stringResource(if (state.isEditing) R.string.editor_title_edit else R.string.editor_title_add)) },
+        title = {
+          Text(
+            stringResource(
+              when {
+                state.isEditing -> R.string.editor_title_edit
+                state.scanReview != null -> R.string.scan_review_editor_title
+                else -> R.string.editor_title_add
+              }
+            )
+          )
+        },
         navigationIcon = {
           IconButton(onClick = requestClose) {
             Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.editor_close))
@@ -179,6 +200,9 @@ internal fun ItemEditorScreen(
           onNameChange = onNameChange,
           onDateTypeChange = onDateTypeChange,
           onDateFieldClick = { showDatePicker = true },
+          onDateSelected = onDateSelected,
+          onScanCandidateSelected = onScanCandidateSelected,
+          onRescan = onRescan,
           onSave = onSave,
           modifier =
             Modifier.fillMaxSize()
@@ -259,6 +283,9 @@ private fun EditorForm(
   onDateFieldClick: () -> Unit,
   onSave: () -> Unit,
   modifier: Modifier = Modifier,
+  onDateSelected: (LocalDate) -> Unit = {},
+  onScanCandidateSelected: (Int) -> Unit = {},
+  onRescan: () -> Unit = {},
 ) {
   val enabled = !state.isSaving
   val validation = state.validation
@@ -266,6 +293,18 @@ private fun EditorForm(
   val dateError = validation.dateError.takeIf { state.showValidationErrors }
 
   Column(modifier = modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
+    state.scanReview?.let { review ->
+      ScanReviewCard(
+        review = review,
+        currentDate = state.date,
+        today = state.today,
+        enabled = enabled,
+        onCandidateSelected = onScanCandidateSelected,
+        onDateChosen = onDateSelected,
+        onRescan = onRescan,
+      )
+      Spacer(Modifier.height(24.dp))
+    }
     NameField(
       initialName = state.name,
       requestInitialFocus = !state.isEditing,
@@ -569,6 +608,34 @@ private fun EditItemSavingPreview() =
       date = PreviewToday.plusDays(3),
       dateType = DateType.USE_BY,
       isSaving = true,
+    )
+  )
+
+@EditorPreviews
+@Composable
+private fun ConfirmScannedItemPreview() =
+  PreviewEditor(
+    ItemEditorUiState(
+      isEditing = false,
+      today = PreviewToday,
+      date = LocalDate.of(2026, 12, 25),
+      dateType = DateType.BEST_BEFORE,
+      scanReview =
+        ScanReview(
+          DateScanResult(
+            candidates =
+              listOf(
+                DateCandidate(
+                  value = ScannedDate.Exact(LocalDate.of(2026, 12, 25)),
+                  label = DateLabel.BEST_BEFORE,
+                  printedText = "25/12/2026",
+                  labelText = "BEST BEFORE",
+                  orderSource = OrderSource.VALUES,
+                )
+              ),
+            recognizedText = "BEST BEFORE 25/12/2026",
+          )
+        ),
     )
   )
 

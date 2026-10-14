@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Editor title when confirming a scanned item -->
+    <string name="scan_review_editor_title">Confirm item</string>
+
+    <!-- Header -->
+    <string name="scan_review_header">Detected from scan</string>
+    <string name="scan_review_rescan">Rescan</string>
+
+    <!-- Selected date summary -->
+    <string name="scan_review_no_label">No label found</string>
+    <string name="scan_review_check_date">Check the date</string>
+    <!-- %1$s: the date text exactly as read from the package, e.g. "EXP 25/12/2026". -->
+    <string name="scan_review_printed_as">Printed as “%1$s”</string>
+    <!-- %1$s: printed label, e.g. "EXP"; %2$s: printed date, e.g. "25/12/2026". -->
+    <string name="scan_review_label_and_date">%1$s %2$s</string>
+
+    <!-- Reading-accuracy notes. These are about how the date was read, never about food safety. -->
+    <string name="scan_review_note_confident">Check it matches the package before saving.</string>
+    <string name="scan_review_note_no_label">No EXP, USE BY or BEST BEFORE label was found next to this date. Make sure it\'s the right one.</string>
+    <string name="scan_review_note_order_inferred">Day and month order was taken from another date on the package. Check it.</string>
+
+    <!-- Clarification -->
+    <string name="scan_review_ambiguous_question">This date can be read two ways. Which is printed?</string>
+    <!-- %1$s: formatted date. -->
+    <string name="scan_review_option_day_first">%1$s — day/month/year</string>
+    <string name="scan_review_option_month_first">%1$s — month/day/year</string>
+    <string name="scan_review_month_only_question">Only the month is printed. Choose a day:</string>
+    <string name="scan_review_option_start_of_month">Start of month — %1$s</string>
+    <string name="scan_review_option_end_of_month">End of month — %1$s</string>
+    <string name="scan_review_month_only_hint">Or pick another day with the date field below.</string>
+
+    <!-- Other candidates -->
+    <string name="scan_review_other_dates">Dates found</string>
+    <!-- %1$s: the date as printed. -->
+    <string name="scan_review_unclear_date">%1$s (unclear)</string>
+
+    <!-- Ignored dates (never selectable) -->
+    <string name="scan_review_ignored">Ignored</string>
+    <!-- %1$s: the date as printed, with its label, e.g. "MFG 01/08/2026". -->
+    <string name="scan_review_ignored_manufactured">%1$s — manufacturing date</string>
+    <string name="scan_review_ignored_packed">%1$s — packing date</string>
+    <string name="scan_review_ignored_invalid">%1$s — not a real date</string>
+
+    <!-- Recognised text -->
+    <string name="scan_review_show_text">Show scanned text</string>
+    <string name="scan_review_hide_text">Hide scanned text</string>
+</resources>

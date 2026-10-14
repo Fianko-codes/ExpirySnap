@@ -9,10 +9,14 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import dev.fianko.expirysnap.camera.ScannerCamera
+import dev.fianko.expirysnap.ocr.MlKitTextRecognizer
 import dev.fianko.expirysnap.ui.editor.ItemEditorRoute
 import dev.fianko.expirysnap.ui.editor.ItemEditorViewModel
 import dev.fianko.expirysnap.ui.list.ItemListRoute
 import dev.fianko.expirysnap.ui.list.ItemListViewModel
+import dev.fianko.expirysnap.ui.scanner.ScannerRoute
+import dev.fianko.expirysnap.ui.scanner.ScannerViewModel
 
 @Composable
 fun MainNavigation(container: AppContainer) {
@@ -29,12 +33,28 @@ fun MainNavigation(container: AppContainer) {
           ItemListRoute(
             viewModel = viewModel { ItemListViewModel(container.foodItemRepository, container.clock) },
             onAddItem = { backStack.openEditor(ItemEditor()) },
+            onScanItem = { backStack.openScanner(Scanner()) },
             onEditItem = { id -> backStack.openEditor(ItemEditor(id)) },
           )
         }
         entry<ItemEditor> { key ->
           ItemEditorRoute(
-            viewModel = viewModel { ItemEditorViewModel(key.itemId, container.foodItemRepository, container.clock) },
+            viewModel =
+              viewModel {
+                ItemEditorViewModel(key.itemId, container.foodItemRepository, container.clock, key.scan, key.initialName)
+              },
+            onClose = { if (backStack.lastOrNull() == key) backStack.popIfNotRoot() },
+            // Rescanning replaces the editor, so back from the next result returns home.
+            onRescan = { name -> backStack.replaceTop(key, Scanner(itemName = name)) },
+          )
+        }
+        entry<Scanner> { key ->
+          ScannerRoute(
+            viewModel = viewModel { ScannerViewModel(ScannerCamera(), MlKitTextRecognizer(), container.clock) },
+            // The scanner is replaced rather than stacked: after saving or backing out of the
+            // confirmation, the user returns home, not to a camera they've finished with.
+            onDatesFound = { result -> backStack.replaceTop(key, ItemEditor(scan = result, initialName = key.itemName)) },
+            onEnterManually = { backStack.replaceTop(key, ItemEditor(initialName = key.itemName)) },
             onClose = { if (backStack.lastOrNull() == key) backStack.popIfNotRoot() },
           )
         }
@@ -45,6 +65,16 @@ fun MainNavigation(container: AppContainer) {
 /** Ignores repeated taps that would stack several editors. */
 private fun NavBackStack<NavKey>.openEditor(key: ItemEditor) {
   if (lastOrNull() !is ItemEditor) add(key)
+}
+
+/** Ignores repeated taps that would stack several scanners or open one over an editor. */
+private fun NavBackStack<NavKey>.openScanner(key: Scanner) {
+  if (lastOrNull() !is Scanner && lastOrNull() !is ItemEditor) add(key)
+}
+
+/** Replaces [current] with [next] if [current] is still on top; ignores stale callbacks. */
+private fun NavBackStack<NavKey>.replaceTop(current: NavKey, next: NavKey) {
+  if (lastOrNull() == current) set(lastIndex, next)
 }
 
 private fun NavBackStack<NavKey>.popIfNotRoot() {
