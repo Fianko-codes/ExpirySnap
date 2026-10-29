@@ -26,13 +26,22 @@ class MlKitTextRecognizer : TextRecognizer {
   private val client = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
 
   @OptIn(ExperimentalGetImage::class)
-  override suspend fun recognize(image: ImageProxy): RecognizedText =
-    image.use { proxy ->
-      val mediaImage = proxy.image ?: throw IllegalStateException("Captured image has no buffer")
-      // ML Kit reads the JPEG directly and applies the rotation, so no bitmap is decoded here. The
-      // image must stay open until processing completes, which `use` guarantees.
-      recognize(InputImage.fromMediaImage(mediaImage, proxy.imageInfo.rotationDegrees))
-    }
+  override suspend fun recognize(image: ImageProxy): RecognizedText {
+    val task =
+      try {
+        val mediaImage = image.image ?: throw IllegalStateException("Captured image has no buffer")
+        // ML Kit reads the JPEG directly and applies the rotation, so no bitmap is decoded here.
+        client.process(InputImage.fromMediaImage(mediaImage, image.imageInfo.rotationDegrees))
+      } catch (e: Throwable) {
+        image.close()
+        throw e
+      }
+    // ML Kit keeps reading the image until its task ends, even if this coroutine is cancelled
+    // first (the scanner closed mid-scan), so the image is released only then: never earlier,
+    // and never left open.
+    task.addOnCompleteListener { image.close() }
+    return task.awaitResult().toRecognizedText()
+  }
 
   /** Recognises an already-prepared image; also used by on-device tests with rendered bitmaps. */
   suspend fun recognize(input: InputImage): RecognizedText = client.process(input).awaitResult().toRecognizedText()

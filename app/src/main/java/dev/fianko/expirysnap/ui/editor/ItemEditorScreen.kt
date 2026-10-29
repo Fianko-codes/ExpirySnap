@@ -6,8 +6,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -15,7 +18,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -36,6 +42,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -65,9 +72,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
@@ -91,6 +100,7 @@ import dev.fianko.expirysnap.domain.scan.ScannedDate
 import dev.fianko.expirysnap.domain.toDatePickerMillis
 import dev.fianko.expirysnap.theme.ExpirySnapTheme
 import dev.fianko.expirysnap.ui.common.formatDate
+import dev.fianko.expirysnap.ui.common.isTextCrowded
 import dev.fianko.expirysnap.ui.common.label
 import java.time.LocalDate
 
@@ -393,18 +403,47 @@ private fun DateTypeSelector(selected: DateType, enabled: Boolean, onSelect: (Da
     )
     Spacer(Modifier.height(8.dp))
     val types = DateType.entries
-    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-      types.forEachIndexed { index, type ->
-        SegmentedButton(
-          selected = type == selected,
-          onClick = { onSelect(type) },
-          shape = SegmentedButtonDefaults.itemShape(index = index, count = types.size),
-          enabled = enabled,
-          // No check icon: three labels must fit in a phone-width row. Selection is still shown by
-          // the filled segment and announced as "selected" by accessibility services.
-          icon = {},
-          label = { Text(type.label(), maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center) },
-        )
+    if (isTextCrowded()) {
+      // Three segments can't hold large text without wrapping unevenly; a radio list can.
+      Column(Modifier.selectableGroup()) {
+        types.forEach { type ->
+          Row(
+            modifier =
+              Modifier.fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .selectable(selected = type == selected, enabled = enabled, role = Role.RadioButton, onClick = { onSelect(type) }),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            RadioButton(selected = type == selected, onClick = null, enabled = enabled)
+            Spacer(Modifier.width(12.dp))
+            Text(type.label(), style = MaterialTheme.typography.bodyLarge)
+          }
+        }
+      }
+    } else {
+      // Equal heights keep the row aligned when one label wraps to two lines.
+      SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+        types.forEachIndexed { index, type ->
+          SegmentedButton(
+            selected = type == selected,
+            onClick = { onSelect(type) },
+            shape = SegmentedButtonDefaults.itemShape(index = index, count = types.size),
+            enabled = enabled,
+            modifier = Modifier.fillMaxHeight(),
+            // No check icon: three labels must fit in a phone-width row. Selection is shown by the
+            // filled segment and a bold label (not colour alone), and announced as "selected".
+            icon = {},
+            label = {
+              Text(
+                type.label(),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+                fontWeight = if (type == selected) FontWeight.Bold else FontWeight.Normal,
+              )
+            },
+          )
+        }
       }
     }
     Spacer(Modifier.height(8.dp))
@@ -545,7 +584,17 @@ private fun FatalErrorState(error: EditorError, onClose: () -> Unit, modifier: M
       style = MaterialTheme.typography.titleMedium,
       color = MaterialTheme.colorScheme.onSurface,
       textAlign = TextAlign.Center,
+      modifier = Modifier.semantics { heading() },
     )
+    if (error == EditorError.NOT_FOUND) {
+      Spacer(Modifier.height(8.dp))
+      Text(
+        text = stringResource(R.string.editor_error_not_found_detail),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+      )
+    }
     Spacer(Modifier.height(24.dp))
     Button(onClick = onClose) { Text(stringResource(R.string.editor_go_back)) }
   }

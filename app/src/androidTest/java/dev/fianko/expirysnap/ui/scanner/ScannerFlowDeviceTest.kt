@@ -97,4 +97,49 @@ class ScannerFlowDeviceTest {
     compose.onNode(hasContentDescription("Close scanner")).performClick()
     waitFor { compose.onAllNodes(hasText("Scan item")).onFirst() }
   }
+
+  @Test
+  fun rapidOpenAndClose_leavesTheCameraUsable() {
+    repeat(5) {
+      compose.onAllNodes(hasText("Scan item")).onFirst().performClick()
+      // Closed straight away, often before the camera has finished starting.
+      waitFor { compose.onNode(hasContentDescription("Close scanner")) }
+      compose.onNode(hasContentDescription("Close scanner")).performClick()
+      waitFor { compose.onAllNodes(hasText("Scan item")).onFirst() }
+    }
+    openScanner()
+    captureButton().assertIsEnabled()
+  }
+
+  @Test
+  fun closingWhileReading_thenScanningAgain_works() {
+    openScanner()
+    captureButton().performClick()
+    // Leaves while the photo is being captured or read; ML Kit may still be working on it.
+    compose.onNode(hasContentDescription("Close scanner")).performClick()
+    waitFor { compose.onAllNodes(hasText("Scan item")).onFirst() }
+
+    openScanner()
+    captureButton().performClick()
+    waitFor(timeoutMs = 30_000) { compose.onAllNodes(hasText("Confirm item") or hasText("Enter manually")).onFirst() }
+  }
+
+  @Test
+  fun repeatedCaptures_eachEndInAResultOrAProblem() {
+    openScanner()
+    repeat(3) {
+      captureButton().performClick()
+      waitFor(timeoutMs = 30_000) { compose.onAllNodes(hasText("Confirm item") or hasText("Try again")).onFirst() }
+      if (runCatching { compose.onNode(hasText("Try again")).assertExists() }.isSuccess) {
+        compose.onNode(hasText("Try again")).performClick()
+      } else {
+        // Dates were found: leave the confirmation without saving and scan again.
+        compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        runCatching { compose.onNode(hasText("Discard")).assertExists().performClick() }
+        waitFor { compose.onAllNodes(hasText("Scan item")).onFirst() }
+        openScanner()
+      }
+      waitFor { compose.onNode(hasContentDescription("Capture") and isEnabled()) }
+    }
+  }
 }

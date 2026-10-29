@@ -43,6 +43,8 @@
     <string name="editor_error_save">Couldn\'t save. Try again.</string>
     <string name="editor_error_delete">Couldn\'t delete. Try again.</string>
     <string name="editor_error_not_found">This item no longer exists</string>
+    <!-- Shown under editor_error_not_found, e.g. after tapping a reminder for a deleted item. -->
+    <string name="editor_error_not_found_detail">It may have been deleted. Go back to see your saved items.</string>
     <string name="editor_error_load_failed">Couldn\'t load this item</string>
     <string name="editor_go_back">Go back</string>
 

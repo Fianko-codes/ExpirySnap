@@ -44,6 +44,7 @@ import dev.fianko.expirysnap.domain.SectionKind
 import dev.fianko.expirysnap.theme.ExpirySnapTheme
 import dev.fianko.expirysnap.ui.common.color
 import dev.fianko.expirysnap.ui.common.formatDate
+import dev.fianko.expirysnap.ui.common.isTextCrowded
 import dev.fianko.expirysnap.ui.common.label
 import dev.fianko.expirysnap.ui.common.relativeDateText
 import dev.fianko.expirysnap.ui.common.statusTone
@@ -60,6 +61,10 @@ internal class ItemRowActions(
 /**
  * One tracked item. The row merges its text into a single accessibility node (name, date and status
  * are read together); the overflow button remains separately focusable.
+ *
+ * When the text is large for the screen width the status moves under the date and nothing is cut
+ * short, since a truncated date ("Oct 1…") would hide the very thing the list is for. Side by side,
+ * the date may still wrap to a second line rather than be cut.
  */
 @Composable
 internal fun ItemRow(
@@ -70,6 +75,7 @@ internal fun ItemRow(
   modifier: Modifier = Modifier,
 ) {
   val toneColor = statusTone(item, today).color()
+  val stacked = isTextCrowded()
   Row(
     modifier =
       modifier
@@ -87,27 +93,32 @@ internal fun ItemRow(
         text = item.name,
         style = MaterialTheme.typography.bodyLarge,
         color = MaterialTheme.colorScheme.onSurface,
-        maxLines = 1,
+        maxLines = if (stacked) 3 else 1,
         overflow = TextOverflow.Ellipsis,
       )
       Text(
         text = stringResource(R.string.list_item_date_line, item.dateType.label(), formatDate(item.date)),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        maxLines = 1,
+        maxLines = if (stacked) Int.MAX_VALUE else 2,
         overflow = TextOverflow.Ellipsis,
       )
+      if (stacked) {
+        Text(text = relativeDateText(item, today), style = MaterialTheme.typography.labelLarge, color = toneColor)
+      }
     }
-    Spacer(Modifier.width(12.dp))
-    Text(
-      text = relativeDateText(item, today),
-      style = MaterialTheme.typography.labelLarge,
-      color = toneColor,
-      textAlign = TextAlign.End,
-      maxLines = 2,
-      overflow = TextOverflow.Ellipsis,
-      modifier = Modifier.widthIn(max = 128.dp),
-    )
+    if (!stacked) {
+      Spacer(Modifier.width(12.dp))
+      Text(
+        text = relativeDateText(item, today),
+        style = MaterialTheme.typography.labelLarge,
+        color = toneColor,
+        textAlign = TextAlign.End,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.widthIn(max = 128.dp),
+      )
+    }
     ItemOverflowMenu(item = item, actions = actions)
   }
 }

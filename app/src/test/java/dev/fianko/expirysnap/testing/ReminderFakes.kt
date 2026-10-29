@@ -1,13 +1,18 @@
 package dev.fianko.expirysnap.testing
 
+import dev.fianko.expirysnap.data.reminder.PermissionRequestHistory
 import dev.fianko.expirysnap.data.reminder.ReminderSettingsRepository
+import dev.fianko.expirysnap.domain.reminder.DueReminder
 import dev.fianko.expirysnap.domain.reminder.ReminderMessage
 import dev.fianko.expirysnap.domain.reminder.ReminderSettings
 import dev.fianko.expirysnap.domain.reminder.ReminderThreshold
+import dev.fianko.expirysnap.notifications.AndroidReminderNotifier
 import dev.fianko.expirysnap.notifications.NotificationAccess
 import dev.fianko.expirysnap.notifications.PostResult
 import dev.fianko.expirysnap.notifications.ReminderNotifier
 import dev.fianko.expirysnap.notifications.ReminderScheduler
+import dev.fianko.expirysnap.notifications.ShowingReminders
+import dev.fianko.expirysnap.notifications.ShownReminder
 import java.io.IOException
 import java.time.Clock
 import java.time.Instant
@@ -18,12 +23,10 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 
 class FakeReminderSettingsRepository(initial: ReminderSettings = ReminderSettings()) : ReminderSettingsRepository {
   private val state = MutableStateFlow(initial)
-  private val promptShown = MutableStateFlow(false)
 
   var failReads = false
   var failWrites = false
@@ -31,16 +34,11 @@ class FakeReminderSettingsRepository(initial: ReminderSettings = ReminderSetting
   val current: ReminderSettings
     get() = state.value
 
-  val promptShownValue: Boolean
-    get() = promptShown.value
-
   override val settings: Flow<ReminderSettings> =
     flow {
       if (failReads) throw IOException("settings unreadable")
       state.collect { emit(it) }
     }
-
-  override val notificationPromptShown: Flow<Boolean> = promptShown.map { it }
 
   override suspend fun setEnabled(enabled: Boolean) {
     checkWritable()
@@ -50,11 +48,6 @@ class FakeReminderSettingsRepository(initial: ReminderSettings = ReminderSetting
   override suspend fun setThresholdEnabled(threshold: ReminderThreshold, enabled: Boolean) {
     checkWritable()
     state.update { it.copy(thresholds = if (enabled) it.thresholds + threshold else it.thresholds - threshold) }
-  }
-
-  override suspend fun markNotificationPromptShown() {
-    checkWritable()
-    promptShown.value = true
   }
 
   fun set(settings: ReminderSettings) {
@@ -95,6 +88,7 @@ class FakeReminderNotifier(@Volatile var access: NotificationAccess = Notificati
       return PostResult.BLOCKED
     }
     posted += message
+    record(message)
     return PostResult.POSTED
   }
 
@@ -102,6 +96,72 @@ class FakeReminderNotifier(@Volatile var access: NotificationAccess = Notificati
     if (access != NotificationAccess.ALLOWED) return PostResult.BLOCKED
     testPosts++
     return PostResult.POSTED
+  }
+
+  /** What is showing, by the tag AndroidReminderNotifier would use. Updated by post, update and cancel. */
+  private val shown = linkedMapOf<String, ReminderMessage>()
+  /** Notifications from an older app version: tag to the item a single one was about. */
+  private val legacy = linkedMapOf<String, Long?>()
+  /** Rewrites made by [update], in order: each is the tag and the reminders it kept. */
+  val updates: MutableList<Pair<String, List<DueReminder>>> = Collections.synchronizedList(mutableListOf())
+
+  /** The message showing under [tag], or null. */
+  @Synchronized fun showingMessage(tag: String): ReminderMessage? = shown[tag]
+
+  @Synchronized fun showingTags(): Set<String> = shown.keys + legacy.keys
+
+  /** Simulates a notification left by an older version, without readable contents. */
+  @Synchronized fun showLegacy(tag: String, itemId: Long?) {
+    legacy[tag] = itemId
+  }
+
+  @Synchronized
+  private fun record(message: ReminderMessage) {
+    when (message) {
+      is ReminderMessage.Single -> shown[AndroidReminderNotifier.itemTag(message.reminder.item.id)] = message
+      is ReminderMessage.Grouped -> {
+        message.reminders.forEach { shown.remove(AndroidReminderNotifier.itemTag(it.item.id)) }
+        shown[AndroidReminderNotifier.GROUP_TAG] = message
+      }
+    }
+  }
+
+  @Synchronized
+  override fun showingReminders(): List<ShowingReminders> =
+    shown.map { (tag, message) ->
+      val reminders = if (message is ReminderMessage.Grouped) message.reminders else listOf((message as ReminderMessage.Single).reminder)
+      ShowingReminders(tag, reminders.map { ShownReminder(it.item.id, it.item.date.toEpochDay(), it.threshold, it.daysRemaining) })
+    } + legacy.map { (tag, itemId) -> ShowingReminders(tag, reminders = null, legacyItemId = itemId) }
+
+  @Synchronized
+  override fun update(showing: ShowingReminders, reminders: List<DueReminder>) {
+    check(reminders.isNotEmpty()) { "update with nothing left should be a cancel" }
+    updates += showing.tag to reminders
+    shown[showing.tag] =
+      if (showing.tag == AndroidReminderNotifier.GROUP_TAG) ReminderMessage.Grouped(reminders) else ReminderMessage.Single(reminders.single())
+  }
+
+  @Synchronized
+  override fun cancel(showing: ShowingReminders) {
+    shown.remove(showing.tag)
+    legacy.remove(showing.tag)
+  }
+}
+
+/** In-memory [PermissionRequestHistory]. */
+class FakePermissionRequestHistory(initial: Int? = null) : PermissionRequestHistory {
+  private val state = MutableStateFlow(initial)
+  val value: Int?
+    get() = state.value
+
+  override val blockedOnSdk: Flow<Int?> = state
+
+  override suspend fun recordBlocked(sdkInt: Int) {
+    state.value = sdkInt
+  }
+
+  override suspend fun clear() {
+    state.value = null
   }
 }
 

@@ -79,7 +79,15 @@ fun MainNavigation(container: AppContainer, reminderTarget: ReminderTarget? = nu
         entry<Settings> {
           SettingsRoute(
             viewModel =
-              viewModel { SettingsViewModel(container.reminderSettings, container.reminderScheduler, container.reminderNotifier) },
+              viewModel {
+                SettingsViewModel(
+                  container.reminderSettings,
+                  container.reminderScheduler,
+                  container.reminderNotifier,
+                  container.permissionRequestHistory,
+                  container.reminderNotificationSync,
+                )
+              },
             onBack = { if (backStack.lastOrNull() == Settings) backStack.popIfNotRoot() },
           )
         }

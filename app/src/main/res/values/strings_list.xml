@@ -10,7 +10,9 @@
 
     <!-- Filters -->
     <string name="list_filter_active">Active</string>
-    <string name="list_filter_expired">Expired</string>
+    <!-- Active items whose recorded date has passed. Not "Expired": best-before dates are about
+         quality, not safety. They stay active until marked consumed or discarded. -->
+    <string name="list_filter_expired">Date passed</string>
     <string name="list_filter_consumed">Consumed</string>
     <string name="list_filter_discarded">Discarded</string>
     <!-- Filter chip label, e.g. "Expired · 2". -->
@@ -21,7 +23,7 @@
     </plurals>
 
     <!-- Sections -->
-    <string name="list_section_expired">Expired</string>
+    <string name="list_section_expired">Date passed</string>
     <string name="list_section_expiring_soon">Expiring soon</string>
     <string name="list_section_later">Later</string>
     <!-- Section header, e.g. "Expiring soon · 3". -->
@@ -58,7 +60,9 @@
     <!-- Empty results -->
     <string name="list_empty_query">No items match “%1$s”</string>
     <string name="list_empty_active">Nothing active right now</string>
-    <string name="list_empty_expired">Nothing has expired</string>
+    <string name="list_empty_expired">No items are past their date</string>
+    <!-- Shown above the "Date passed" list, explaining why these items are also under Active. -->
+    <string name="list_date_passed_hint">These items are still active. Mark each one as consumed or discarded when you\'re done with it.</string>
     <string name="list_empty_consumed">No consumed items yet</string>
     <string name="list_empty_discarded">No discarded items</string>
 </resources>

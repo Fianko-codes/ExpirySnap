@@ -242,6 +242,9 @@ private fun ConfidenceNotes(candidate: DateCandidate) {
     if (candidate.orderSource == OrderSource.OTHER_DATES) {
       Note(Icons.Outlined.Warning, warning, stringResource(R.string.scan_review_note_order_inferred))
     }
+    if (candidate.shortYear) {
+      Note(Icons.Outlined.Warning, warning, stringResource(R.string.scan_review_note_short_year, candidate.value.earliest.year))
+    }
     when (candidate.value) {
       is ScannedDate.Ambiguous ->
         Note(Icons.Outlined.Warning, warning, stringResource(R.string.scan_review_ambiguous_question))

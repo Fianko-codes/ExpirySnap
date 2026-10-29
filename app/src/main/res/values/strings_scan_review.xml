@@ -19,6 +19,8 @@
     <string name="scan_review_note_confident">Check it matches the package before saving.</string>
     <string name="scan_review_note_no_label">No EXP, USE BY or BEST BEFORE label was found next to this date. Make sure it\'s the right one.</string>
     <string name="scan_review_note_order_inferred">Day and month order was taken from another date on the package. Check it.</string>
+    <!-- %1$d is a four-digit year such as 2026. -->
+    <string name="scan_review_note_short_year">The year was printed with two digits and read as %1$d. Check it.</string>
 
     <!-- Clarification -->
     <string name="scan_review_ambiguous_question">This date can be read two ways. Which is printed?</string>

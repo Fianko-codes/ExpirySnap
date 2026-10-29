@@ -1,6 +1,7 @@
 package dev.fianko.expirysnap.data.reminder
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import dev.fianko.expirysnap.domain.reminder.DEFAULT_REMINDER_THRESHOLDS
@@ -37,12 +38,11 @@ class ReminderSettingsRepositoryTest {
   }
 
   @Test
-  fun defaults_areDisabledWithThreeAndOneDayAndNoPromptShown() = runTest {
+  fun defaults_areDisabledWithThreeAndOneDay() = runTest {
     withStore { repo ->
       val settings = repo.settings.first()
       assertFalse(settings.enabled)
       assertEquals(DEFAULT_REMINDER_THRESHOLDS, settings.thresholds)
-      assertFalse(repo.notificationPromptShown.first())
     }
   }
 
@@ -52,13 +52,11 @@ class ReminderSettingsRepositoryTest {
       repo.setEnabled(true)
       repo.setThresholdEnabled(ReminderThreshold.SEVEN_DAYS, true)
       repo.setThresholdEnabled(ReminderThreshold.THREE_DAYS, false)
-      repo.markNotificationPromptShown()
     }
     withStore { repo ->
       val settings = repo.settings.first()
       assertTrue(settings.enabled)
       assertEquals(setOf(ReminderThreshold.SEVEN_DAYS, ReminderThreshold.ONE_DAY), settings.thresholds)
-      assertTrue(repo.notificationPromptShown.first())
     }
   }
 
@@ -89,6 +87,39 @@ class ReminderSettingsRepositoryTest {
     try {
       dataStore.edit { it[stringSetPreferencesKey("reminder_thresholds")] = setOf("ONE_DAY", "FORTNIGHT") }
       assertEquals(setOf(ReminderThreshold.ONE_DAY), DataStoreReminderSettingsRepository(dataStore).settings.first().thresholds)
+    } finally {
+      job.cancelAndJoin()
+    }
+  }
+
+  /** An earlier build's settings file, as it may also arrive through a backup restore. */
+  @Test
+  fun legacyPromptFlag_isRemoved_andUserSettingsAreKept() = runTest {
+    val legacyFlag = booleanPreferencesKey("notification_prompt_shown")
+    val oldJob = SupervisorJob()
+    val oldStore = PreferenceDataStoreFactory.create(scope = CoroutineScope(Dispatchers.IO + oldJob), produceFile = { file })
+    try {
+      oldStore.edit {
+        it[booleanPreferencesKey("reminders_enabled")] = true
+        it[stringSetPreferencesKey("reminder_thresholds")] = setOf("SEVEN_DAYS")
+        it[legacyFlag] = true
+      }
+    } finally {
+      oldJob.cancelAndJoin()
+    }
+
+    val job = SupervisorJob()
+    val migrated =
+      PreferenceDataStoreFactory.create(
+        migrations = listOf(DataStoreReminderSettingsRepository.RemoveLegacyPromptFlag),
+        scope = CoroutineScope(Dispatchers.IO + job),
+        produceFile = { file },
+      )
+    try {
+      val settings = DataStoreReminderSettingsRepository(migrated).settings.first()
+      assertTrue(settings.enabled)
+      assertEquals(setOf(ReminderThreshold.SEVEN_DAYS), settings.thresholds)
+      assertFalse(legacyFlag in migrated.data.first())
     } finally {
       job.cancelAndJoin()
     }

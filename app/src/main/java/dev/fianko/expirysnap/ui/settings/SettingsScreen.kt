@@ -72,9 +72,9 @@ import dev.fianko.expirysnap.theme.ExpirySnapTheme
  * Reminder and notification settings.
  *
  * The notification permission is requested only in response to the user turning reminders on or
- * tapping "Allow notifications", and only while Android will still show its prompt; otherwise the
- * user is sent to system settings. Access is re-checked on every resume to pick up changes made
- * there.
+ * tapping "Allow notifications", and only while Android may still show its prompt (see
+ * [notificationPermissionAction]); otherwise the user is sent to system settings. Access is
+ * re-checked on every resume to pick up changes made there.
  */
 @Composable
 fun SettingsRoute(viewModel: SettingsViewModel, onBack: () -> Unit) {
@@ -83,24 +83,21 @@ fun SettingsRoute(viewModel: SettingsViewModel, onBack: () -> Unit) {
   val activity = LocalActivity.current
   val context = LocalContext.current
 
-  LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refreshAccess() }
-
-  val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { viewModel.refreshAccess() }
-
-  fun canPrompt(): Boolean =
+  fun showRationale(): Boolean =
     Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-      shouldRequestNotificationPermission(
-        access = state.access,
-        promptShownBefore = state.promptShownBefore,
-        showRationale =
-          activity?.let { ActivityCompat.shouldShowRequestPermissionRationale(it, Manifest.permission.POST_NOTIFICATIONS) } ?: false,
-      )
+      activity?.let { ActivityCompat.shouldShowRequestPermissionRationale(it, Manifest.permission.POST_NOTIFICATIONS) } == true
+
+  LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refreshAccess(showRationale()) }
+
+  val launcher =
+    rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+      viewModel.onPermissionResult(granted, showRationale())
+    }
+
+  fun canPrompt(): Boolean = state.permissionAction == PermissionAction.REQUEST
 
   fun requestPermission() {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-      viewModel.onPermissionPromptShown()
-      launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
-    }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
   }
 
   val message = state.message
@@ -307,7 +304,7 @@ private fun BlockedWarningCard(
 }
 
 /**
- * "Allow notifications" while the system prompt has never been shown, otherwise "Open notification
+ * "Allow notifications" while Android's prompt can still appear, otherwise "Open notification
  * settings".
  */
 @Composable
@@ -318,7 +315,7 @@ private fun FixAccessButton(
   modifier: Modifier = Modifier,
   colors: ButtonColors = ButtonDefaults.textButtonColors(),
 ) {
-  if (state.access == NotificationAccess.PERMISSION_DENIED && !state.promptShownBefore) {
+  if (state.permissionAction == PermissionAction.REQUEST) {
     TextButton(onClick = onAllowNotifications, colors = colors, modifier = modifier) {
       Text(stringResource(R.string.settings_action_allow))
     }
@@ -406,7 +403,12 @@ private fun permissionStatusRes(access: NotificationAccess): Int =
 // region Previews
 
 private val RemindersOffPreviewState =
-  SettingsUiState(isLoading = false, remindersEnabled = false, access = NotificationAccess.PERMISSION_DENIED)
+  SettingsUiState(
+    isLoading = false,
+    remindersEnabled = false,
+    access = NotificationAccess.PERMISSION_DENIED,
+    permissionAction = PermissionAction.REQUEST,
+  )
 
 private val RemindersOnPreviewState =
   SettingsUiState(isLoading = false, remindersEnabled = true, access = NotificationAccess.ALLOWED)
@@ -416,7 +418,7 @@ private val RemindersBlockedPreviewState =
     isLoading = false,
     remindersEnabled = true,
     access = NotificationAccess.PERMISSION_DENIED,
-    promptShownBefore = true,
+    permissionAction = PermissionAction.OPEN_SETTINGS,
   )
 
 @Composable

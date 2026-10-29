@@ -5,7 +5,8 @@
     <string name="scanner_torch_turn_on">Turn on flashlight</string>
     <string name="scanner_torch_turn_off">Turn off flashlight</string>
     <string name="scanner_capture">Capture</string>
-    <string name="scanner_guide">Point your camera at the expiry date</string>
+    <!-- The frame is only an aiming guide: the whole photo is read, so text around it counts too. -->
+    <string name="scanner_guide">Center the date and its label, like EXP, in the frame. Nearby text is read too.</string>
     <string name="scanner_starting">Starting camera…</string>
     <string name="scanner_reading">Reading date…</string>
 
@@ -14,7 +15,7 @@
     <string name="scanner_permission_body">ExpirySnap can read the date printed on a package so you don\'t have to type it.</string>
     <string name="scanner_permission_point_purpose">The camera is used only to read the printed date</string>
     <string name="scanner_permission_point_no_photos">Photos aren\'t saved</string>
-    <string name="scanner_permission_point_offline">Everything stays on your phone</string>
+    <string name="scanner_permission_point_offline">Photos and the text read from them stay on your phone</string>
     <string name="scanner_permission_blocked">Camera access is turned off for ExpirySnap. Open Settings, tap Permissions, then allow Camera.</string>
     <string name="scanner_permission_allow">Allow camera</string>
     <string name="scanner_permission_open_settings">Open settings</string>

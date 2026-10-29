@@ -266,6 +266,7 @@ internal fun ItemListScreen(
                 ItemList(
                   content = state.content,
                   today = state.today,
+                  hint = if (state.filter == ItemFilter.EXPIRED) stringResource(R.string.list_date_passed_hint) else null,
                   listState = listState,
                   contentPadding = PaddingValues(bottom = bottomInset + FabClearance),
                   onEditItem = onEditItem,
@@ -420,6 +421,8 @@ private fun ItemFilter.label(): String =
 private fun ItemList(
   content: ItemListContent,
   today: LocalDate,
+  /** Shown above the items, e.g. to explain what a filter contains. */
+  hint: String?,
   listState: LazyListState,
   contentPadding: PaddingValues,
   onEditItem: (Long) -> Unit,
@@ -427,6 +430,16 @@ private fun ItemList(
 ) {
   Box(Modifier.fillMaxSize()) {
     LazyColumn(state = listState, contentPadding = contentPadding, modifier = Modifier.fillMaxSize()) {
+      if (hint != null) {
+        item(key = "hint", contentType = "hint") {
+          Text(
+            text = hint,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
+          )
+        }
+      }
       content.sections.forEach { section ->
         if (section.kind != SectionKind.ALL) {
           item(key = "header-${section.kind}", contentType = "header") {

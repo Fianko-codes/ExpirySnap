@@ -12,7 +12,9 @@ import java.time.YearMonth
  * 1. Clean up common OCR digit confusions (O→0, l→1, S→5…) inside numbers only.
  * 2. Find label keywords (EXP, USE BY, BEST BEFORE, BB, MFG, PKD…) and date expressions.
  * 3. Associate each date with a label: on the same line first, then on a nearby line, using the
- *    text layout when it is known and reading order otherwise.
+ *    text layout when it is known and reading order otherwise. A label followed by a duration
+ *    ("BEST BEFORE 6 MONTHS FROM MFG") describes a relative date, so it takes no date: otherwise
+ *    the manufacture date printed after it would be proposed as the best-before date.
  * 4. Validate dates, rejecting impossible ones (31/02), and keep day/month order ambiguous unless
  *    the values or other dates on the package settle it.
  * 5. Separate manufacture and packing dates, which are never proposed, and rank the rest.
@@ -49,7 +51,10 @@ internal class ExpiryDateParser(today: LocalDate) {
       LABEL_PATTERNS.flatMap { (regex, label) ->
         regex.findAll(line.forLabels).map { LabelToken(line.index, it.range.first, it.range.last + 1, label, it.value) }
       }
-    return takeNonOverlapping(hits, { it.start }, { it.end })
+    return takeNonOverlapping(hits, { it.start }, { it.end }).onEach { token ->
+      // Relative dates aren't supported, so such a label is set aside rather than paired.
+      if (RELATIVE_DURATION.find(line.forLabels, token.end)?.range?.first == token.end) token.used = true
+    }
   }
 
   // ---- Dates ----------------------------------------------------------------------------------
@@ -99,7 +104,7 @@ internal class ExpiryDateParser(today: LocalDate) {
   /** Returns null when the text isn't date-like at all (e.g. a batch number), so it's ignored. */
   private fun interpret(shape: Shape, groups: List<String>): Interpretation? =
     when (shape) {
-      Shape.NUMERIC -> interpretNumeric(groups[1].toInt(), groups[2].toInt(), groups[3])
+      Shape.NUMERIC -> interpretNumeric(groups[1].toInt(), groups[2].toInt(), groups[3])?.withShortYear(groups[3])
       Shape.YEAR_FIRST -> {
         val year = groups[1].toInt()
         val month = groups[2].toInt()
@@ -109,7 +114,7 @@ internal class ExpiryDateParser(today: LocalDate) {
       Shape.DAY_MONTH_NAME_YEAR -> {
         val day = groups[1].toInt()
         val year = expandYear(groups[3]) ?: return null
-        if (day !in 1..31) null else exactOrRejected(year, monthNumber(groups[2]), day)
+        if (day !in 1..31) null else exactOrRejected(year, monthNumber(groups[2]), day).withShortYear(groups[3])
       }
       Shape.MONTH_NAME_DAY_YEAR -> {
         val day = groups[2].toInt()
@@ -123,9 +128,13 @@ internal class ExpiryDateParser(today: LocalDate) {
       Shape.NUMERIC_MONTH_YEAR -> {
         val month = groups[1].toInt()
         val year = expandYear(groups[2]) ?: return null
-        if (month !in 1..12) null else Interpretation.Value(ScannedDate.MonthOnly(YearMonth.of(year, month)))
+        if (month !in 1..12) null else Interpretation.Value(ScannedDate.MonthOnly(YearMonth.of(year, month))).withShortYear(groups[2])
       }
     }
+
+  /** Marks a value read from a two-digit year, which the user is always asked to check. */
+  private fun Interpretation.withShortYear(yearText: String): Interpretation =
+    if (this is Interpretation.Value && yearText.length == 2) copy(shortYear = true) else this
 
   /** `a/b/year`, where either `a` or `b` may be the day. */
   private fun interpretNumeric(a: Int, b: Int, yearText: String): Interpretation? {
@@ -150,7 +159,11 @@ internal class ExpiryDateParser(today: LocalDate) {
     dateOrNull(year, month, day)?.let { Interpretation.Value(ScannedDate.Exact(it)) }
       ?: Interpretation.Rejected(RejectReason.NOT_A_CALENDAR_DATE)
 
-  /** Two-digit years are 20xx. Years far from today are not dates (lot numbers, codes). */
+  /**
+   * Two-digit years are read as 20xx, the only century within [plausibleYears]; such values are
+   * marked [Interpretation.Value.shortYear] so the user is asked to check the year. Years far from
+   * today are not dates (lot numbers, codes).
+   */
   private fun expandYear(text: String): Int? {
     val year = if (text.length == 2) 2000 + text.toInt() else text.toInt()
     return year.takeIf { it in plausibleYears }
@@ -165,7 +178,7 @@ internal class ExpiryDateParser(today: LocalDate) {
   private fun associateOnSameLine(lines: List<PreparedLine>, labels: List<LabelToken>, dates: List<DateToken>) {
     for (line in lines) {
       val tokens =
-        (labels.filter { it.lineIndex == line.index }.map { it.start to it } +
+        (labels.filter { it.lineIndex == line.index && !it.used }.map { it.start to it } +
             dates.filter { it.lineIndex == line.index }.map { it.start to it })
           .sortedBy { it.first }
       val pending = ArrayDeque<LabelToken>()
@@ -255,8 +268,7 @@ internal class ExpiryDateParser(today: LocalDate) {
     for (date in dates) {
       val value = date.interpretation as? Interpretation.Value ?: continue
       val ambiguous = value.value as? ScannedDate.Ambiguous ?: continue
-      date.interpretation =
-        Interpretation.Value(ScannedDate.Exact(ambiguous.reading(order)), OrderSource.OTHER_DATES)
+      date.interpretation = value.copy(value = ScannedDate.Exact(ambiguous.reading(order)), orderSource = OrderSource.OTHER_DATES)
     }
   }
 
@@ -306,9 +318,14 @@ internal class ExpiryDateParser(today: LocalDate) {
               labelText = label?.let { normalizeSpaces(it.text) },
               labelPlacement = date.placement,
               orderSource = interpretation.orderSource,
+              shortYear = interpretation.shortYear,
             )
-          if (label?.label?.isProductionDate == true) production += candidate
-          else candidates += RankedCandidate(candidate, date.lineIndex, date.start)
+          when {
+            label?.label?.isProductionDate == true -> production += candidate
+            // "08/26" alone is as likely a size, ratio or code as a month: only trusted with a label.
+            label == null && interpretation.shortYear && interpretation.value is ScannedDate.MonthOnly -> Unit
+            else -> candidates += RankedCandidate(candidate, date.lineIndex, date.start)
+          }
         }
       }
     }
@@ -459,6 +476,8 @@ private sealed interface Interpretation {
     val orderSource: OrderSource? = null,
     /** Set when this date's values alone prove the package's day/month order. */
     val evidence: DateOrder? = null,
+    /** The year was printed with two digits. */
+    val shortYear: Boolean = false,
   ) : Interpretation
 
   data class Rejected(val reason: RejectReason) : Interpretation
@@ -491,7 +510,7 @@ private fun keyword(pattern: String) = Regex("(?<![A-Z])(?:$pattern)(?![A-Z])")
 
 private val LABEL_PATTERNS: List<Pair<Regex, DateLabel>> =
   listOf(
-    keyword("""USE\s*-?\s*BY""") to DateLabel.USE_BY,
+    keyword("""USE\s*-?\s*(?:BY|BEFORE|BEF)""") to DateLabel.USE_BY,
     keyword("""BEST\s*-?\s*(?:BEFORE|BEF|BY)|BBE|BB|B\.\s?B\.?""") to DateLabel.BEST_BEFORE,
     keyword("""EXP(?:IRY|IRATION|IRES|IRED|IRE)?""") to DateLabel.EXPIRY,
     keyword("""MANUFACTURED|MANUFACTURING|MANUFACTURE|MANUF|MFGD|MFG|MFD|MNF|PRODUCED|PROD|PRODUCTION\s*DATE|D\.?O\.?M""") to
@@ -565,4 +584,13 @@ private val DATE_PATTERNS: List<Pair<Regex, Shape>> =
     Regex("""$MONTH$NAME_SEP(\d{1,2})$ORDINAL\s*[,.]?\s*(\d{4})(?!\d)""") to Shape.MONTH_NAME_DAY_YEAR,
     Regex("""$MONTH$NAME_SEP(\d{4})(?!\d)""") to Shape.MONTH_NAME_YEAR,
     Regex("""(?<![\d/.\-])(\d{1,2})\s*[/\-.]\s*(\d{4})(?![\d/.\-]?\d)""") to Shape.NUMERIC_MONTH_YEAR,
+    // "08/26": slash only, since "1.25" and "10-20" are usually sizes or ranges. Kept only when labelled.
+    Regex("""(?<![\d/.\-])(\d{1,2})\s*/\s*(\d{2})(?![\d/.\-]?\d)""") to Shape.NUMERIC_MONTH_YEAR,
   )
+
+/**
+ * A duration right after a label, as in "BEST BEFORE 6 MONTHS FROM MFG" or "EXP: 24 MTHS FROM PKD".
+ * Matched on upper-cased text from the end of the label.
+ */
+private val RELATIVE_DURATION =
+  Regex("""\s*[:.\-]?\s*(?:WITHIN\s+)?\d{1,3}\s*(?:DAYS?|WEEKS?|WKS?|MONTHS?|MNTHS?|MTHS?|MOS?|YEARS?|YRS?)(?![A-Z])""")

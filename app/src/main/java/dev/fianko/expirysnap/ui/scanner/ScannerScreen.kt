@@ -156,44 +156,50 @@ fun ScannerRoute(
   val context = LocalContext.current
   val activity = LocalActivity.current
   var hasPermission by remember { mutableStateOf(context.hasCameraPermission()) }
-  // Set once the system has answered a request with "denied"; until then the system dialog is
-  // showing and the screen stays dark behind it.
-  var wasDenied by rememberSaveable { mutableStateOf(false) }
+  // True while the system dialog is showing; the screen stays dark behind it. Starts true when
+  // the request on entry is about to be made, so the explanation screen doesn't flash first.
+  var requesting by rememberSaveable { mutableStateOf(!hasPermission) }
   // False once the system will no longer show its dialog ("Don't ask again", or denied twice).
   var canRequest by rememberSaveable { mutableStateOf(true) }
   var requestedOnEntry by rememberSaveable { mutableStateOf(false) }
 
   val permissionLauncher =
     rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+      requesting = false
       hasPermission = granted
       if (!granted) {
-        wasDenied = true
         canRequest = activity?.let { ActivityCompat.shouldShowRequestPermissionRationale(it, Manifest.permission.CAMERA) } ?: true
       }
     }
 
-  // Picks up a permission granted in Settings (or revoked) while the app was in the background.
+  fun request() {
+    requesting = true
+    permissionLauncher.launch(Manifest.permission.CAMERA)
+  }
+
+  // Picks up a permission granted in Settings, or revoked (including a one-time grant expiring),
+  // while the app was in the background.
   LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { hasPermission = context.hasCameraPermission() }
 
   LaunchedEffect(Unit) {
     if (!hasPermission && !requestedOnEntry) {
       requestedOnEntry = true
-      permissionLauncher.launch(Manifest.permission.CAMERA)
+      request()
     }
   }
 
   when {
     hasPermission -> ScannerCameraRoute(viewModel, onDatesFound, onEnterManually, onClose)
-    wasDenied ->
+    requesting -> Box(Modifier.fillMaxSize().background(Color.Black)) { CameraTopBar(torch = TorchState(), onClose = onClose, onTorchToggle = {}) }
+    // Denied, or lost after being granted: explain, and offer the prompt or settings.
+    else ->
       CameraPermissionScreen(
         canRequest = canRequest,
-        onAllow = { permissionLauncher.launch(Manifest.permission.CAMERA) },
+        onAllow = ::request,
         onOpenSettings = { context.openAppSettings() },
         onEnterManually = onEnterManually,
         onClose = onClose,
       )
-    // The system permission dialog is showing.
-    else -> Box(Modifier.fillMaxSize().background(Color.Black)) { CameraTopBar(torch = TorchState(), onClose = onClose, onTorchToggle = {}) }
   }
 }
 

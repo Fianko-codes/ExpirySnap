@@ -89,7 +89,10 @@ enum class LabelPlacement {
 enum class Confidence {
   /** Labelled, complete and unambiguous. Still requires the user to confirm. */
   CONFIDENT,
-  /** A full date, but the label is missing or the day/month order was inferred from context. */
+  /**
+   * A full date, but the label is missing, the day/month order was inferred from context, or the
+   * year was printed with two digits.
+   */
   REVIEW,
   /** The user must choose: ambiguous day/month order, or no day printed. */
   CLARIFY,
@@ -107,12 +110,14 @@ data class DateCandidate(
   val labelPlacement: LabelPlacement? = null,
   /** Set for numeric dates whose order was decided by the parser rather than printed unambiguously. */
   val orderSource: OrderSource? = null,
+  /** The year was printed with two digits ("25/12/26") and read as 20xx; the user should check it. */
+  val shortYear: Boolean = false,
 ) {
   val confidence: Confidence
     get() =
       when {
         value !is ScannedDate.Exact -> Confidence.CLARIFY
-        label == null || orderSource == OrderSource.OTHER_DATES -> Confidence.REVIEW
+        label == null || orderSource == OrderSource.OTHER_DATES || shortYear -> Confidence.REVIEW
         else -> Confidence.CONFIDENT
       }
 

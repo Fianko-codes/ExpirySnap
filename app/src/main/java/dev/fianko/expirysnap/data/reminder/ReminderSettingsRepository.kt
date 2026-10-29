@@ -1,6 +1,7 @@
 package dev.fianko.expirysnap.data.reminder
 
 import android.content.Context
+import androidx.datastore.core.DataMigration
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
@@ -23,14 +24,9 @@ import kotlinx.coroutines.flow.map
 interface ReminderSettingsRepository {
   val settings: Flow<ReminderSettings>
 
-  /** Whether the notification permission prompt has been shown before (Android 13+). */
-  val notificationPromptShown: Flow<Boolean>
-
   suspend fun setEnabled(enabled: Boolean)
 
   suspend fun setThresholdEnabled(threshold: ReminderThreshold, enabled: Boolean)
-
-  suspend fun markNotificationPromptShown()
 }
 
 class DataStoreReminderSettingsRepository(private val dataStore: DataStore<Preferences>) : ReminderSettingsRepository {
@@ -39,9 +35,6 @@ class DataStoreReminderSettingsRepository(private val dataStore: DataStore<Prefe
     dataStore.data.catch { e -> if (e is IOException) emit(emptyPreferences()) else throw e }
 
   override val settings: Flow<ReminderSettings> = preferences.map { it.toSettings() }.distinctUntilChanged()
-
-  override val notificationPromptShown: Flow<Boolean> =
-    preferences.map { it[PROMPT_SHOWN] ?: false }.distinctUntilChanged()
 
   override suspend fun setEnabled(enabled: Boolean) {
     dataStore.edit { it[ENABLED] = enabled }
@@ -52,10 +45,6 @@ class DataStoreReminderSettingsRepository(private val dataStore: DataStore<Prefe
       val current = prefs.toSettings().thresholds
       prefs[THRESHOLDS] = (if (enabled) current + threshold else current - threshold).mapTo(mutableSetOf()) { it.name }
     }
-  }
-
-  override suspend fun markNotificationPromptShown() {
-    dataStore.edit { it[PROMPT_SHOWN] = true }
   }
 
   private fun Preferences.toSettings(): ReminderSettings =
@@ -72,13 +61,30 @@ class DataStoreReminderSettingsRepository(private val dataStore: DataStore<Prefe
     private const val FILE_NAME = "reminder_settings"
     private val ENABLED = booleanPreferencesKey("reminders_enabled")
     private val THRESHOLDS = stringSetPreferencesKey("reminder_thresholds")
-    private val PROMPT_SHOWN = booleanPreferencesKey("notification_prompt_shown")
+
+    /**
+     * Earlier builds stored "the permission prompt was shown" here. That file could be
+     * restored onto another device, where the flag was wrong; the fact now lives in
+     * [PermissionRequestHistory], in no-backup storage, so the old key is removed.
+     */
+    private val LEGACY_PROMPT_SHOWN = booleanPreferencesKey("notification_prompt_shown")
+
+    internal val RemoveLegacyPromptFlag =
+      object : DataMigration<Preferences> {
+        override suspend fun shouldMigrate(currentData: Preferences) = LEGACY_PROMPT_SHOWN in currentData
+
+        override suspend fun migrate(currentData: Preferences): Preferences =
+          currentData.toMutablePreferences().apply { remove(LEGACY_PROMPT_SHOWN) }.toPreferences()
+
+        override suspend fun cleanUp() = Unit
+      }
 
     /** Creates the app's single settings store. Call once per process. */
     fun create(context: Context): DataStoreReminderSettingsRepository =
       DataStoreReminderSettingsRepository(
         PreferenceDataStoreFactory.create(
           corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+          migrations = listOf(RemoveLegacyPromptFlag),
           produceFile = { context.applicationContext.preferencesDataStoreFile(FILE_NAME) },
         )
       )

@@ -8,23 +8,35 @@
     <!-- Reminders. Requested only when the user turns reminders on (Android 13+). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
-    <!-- ML Kit's bundled text model works offline. These come only from its usage-logging library;
-         removing them keeps ExpirySnap fully offline. -->
+    <!-- ML Kit's bundled text model works offline. These permissions come only from its
+         diagnostics-logging library (com.google.android.datatransport); removing them means the
+         app's process can't open network connections at all. See docs/PRIVACY_POLICY.md. -->
     <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
+    <!-- Added by WorkManager for long-running (foreground) workers. ExpirySnap's reminder check is
+         short and never calls setForeground, so the permission is removed as unused. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove" />
 
+    <!-- Local-only data: cloud backup and device-to-device transfer are both turned off, with
+         explicit rules for each Android version. See res/xml/data_extraction_rules.xml. -->
     <application
         android:name=".ExpirySnapApplication"
-        android:allowBackup="true"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:windowSoftInputMode="adjustResize"
         android:theme="@style/Theme.ExpirySnap">
+        <!-- singleTop: a task first opened from a reminder notification is reused, not duplicated,
+             when the app is later opened from the launcher. adjustResize lets Compose's imePadding
+             keep text fields above the keyboard (it has no effect on <application>). -->
         <activity
             android:name=".MainActivity"
-            android:exported="true">
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

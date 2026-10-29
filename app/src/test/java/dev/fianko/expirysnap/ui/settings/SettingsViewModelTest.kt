@@ -1,15 +1,25 @@
 package dev.fianko.expirysnap.ui.settings
 
+import dev.fianko.expirysnap.domain.DateType
+import dev.fianko.expirysnap.domain.FoodItem
 import dev.fianko.expirysnap.domain.reminder.DEFAULT_REMINDER_THRESHOLDS
+import dev.fianko.expirysnap.domain.reminder.DueReminder
+import dev.fianko.expirysnap.domain.reminder.ReminderMessage
 import dev.fianko.expirysnap.domain.reminder.ReminderSettings
 import dev.fianko.expirysnap.domain.reminder.ReminderThreshold
+import dev.fianko.expirysnap.notifications.AndroidReminderNotifier
 import dev.fianko.expirysnap.notifications.NotificationAccess
+import dev.fianko.expirysnap.notifications.ReminderNotificationSync
+import dev.fianko.expirysnap.testing.FakeFoodItemRepository
+import dev.fianko.expirysnap.testing.FakePermissionRequestHistory
 import dev.fianko.expirysnap.testing.FakeReminderNotifier
 import dev.fianko.expirysnap.testing.FakeReminderScheduler
 import dev.fianko.expirysnap.testing.FakeReminderSettingsRepository
+import java.time.Instant
+import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -17,6 +27,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -26,6 +37,8 @@ class SettingsViewModelTest {
   private val settings = FakeReminderSettingsRepository()
   private val scheduler = FakeReminderScheduler()
   private val notifier = FakeReminderNotifier(access = NotificationAccess.PERMISSION_DENIED)
+  private val history = FakePermissionRequestHistory()
+  private val items = FakeFoodItemRepository()
 
   @Before
   fun setUp() {
@@ -37,7 +50,8 @@ class SettingsViewModelTest {
     Dispatchers.resetMain()
   }
 
-  private fun newViewModel() = SettingsViewModel(settings, scheduler, notifier)
+  private fun newViewModel(sdkInt: Int = SDK) =
+    SettingsViewModel(settings, scheduler, notifier, history, ReminderNotificationSync(items, notifier, Mutex()), sdkInt)
 
   private fun kotlinx.coroutines.test.TestScope.collect(viewModel: SettingsViewModel) {
     backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
@@ -85,7 +99,7 @@ class SettingsViewModelTest {
 
     // The user allows notifications in system settings and returns.
     notifier.access = NotificationAccess.ALLOWED
-    viewModel.refreshAccess()
+    viewModel.refreshAccess(showRationale = false)
     assertFalse(viewModel.uiState.value.remindersBlocked)
     assertTrue(viewModel.uiState.value.canSendTest)
   }
@@ -98,11 +112,11 @@ class SettingsViewModelTest {
 
     // The prompt is answered "Allow" (or the user allows notifications in system settings).
     notifier.access = NotificationAccess.ALLOWED
-    viewModel.refreshAccess()
+    viewModel.refreshAccess(showRationale = false)
     assertEquals(listOf("schedule", "checkNow"), scheduler.calls)
 
     // Nothing changed on the next resume: no extra check.
-    viewModel.refreshAccess()
+    viewModel.refreshAccess(showRationale = false)
     assertEquals(listOf("schedule", "checkNow"), scheduler.calls)
   }
 
@@ -111,7 +125,7 @@ class SettingsViewModelTest {
     val viewModel = newViewModel()
     collect(viewModel)
     notifier.access = NotificationAccess.ALLOWED
-    viewModel.refreshAccess()
+    viewModel.refreshAccess(showRationale = false)
     assertTrue(scheduler.calls.isEmpty())
   }
 
@@ -154,15 +168,6 @@ class SettingsViewModelTest {
   }
 
   @Test
-  fun promptShown_isRemembered() = runTest {
-    val viewModel = newViewModel()
-    collect(viewModel)
-    viewModel.onPermissionPromptShown()
-    assertTrue(settings.notificationPromptShown.first())
-    assertTrue(viewModel.uiState.value.promptShownBefore)
-  }
-
-  @Test
   fun preferences_areReadBackByANewViewModel() = runTest {
     settings.set(ReminderSettings(enabled = true, thresholds = setOf(ReminderThreshold.ON_DATE)))
     val viewModel = newViewModel()
@@ -171,19 +176,136 @@ class SettingsViewModelTest {
     assertEquals(setOf(ReminderThreshold.ON_DATE), viewModel.uiState.value.thresholds)
   }
 
+  // ---- Notification permission: Android's live state decides; history only breaks the tie ----
+
   @Test
-  fun permissionPrompt_onlyWhenItCanAppear() {
+  fun freshInstall_offersThePrompt() = runTest {
+    val viewModel = newViewModel()
+    collect(viewModel)
+    viewModel.refreshAccess(showRationale = false)
+    assertEquals(PermissionAction.REQUEST, viewModel.uiState.value.permissionAction)
+  }
+
+  @Test
+  fun deniedOnce_promptIsOfferedAgain() = runTest {
+    val viewModel = newViewModel()
+    collect(viewModel)
+    viewModel.onPermissionResult(granted = false, showRationale = true)
+    assertEquals(PermissionAction.REQUEST, viewModel.uiState.value.permissionAction)
+    assertNull(history.value)
+  }
+
+  @Test
+  fun deniedForGood_opensSettings_evenAfterRelaunch() = runTest {
+    val viewModel = newViewModel()
+    collect(viewModel)
+    viewModel.onPermissionResult(granted = false, showRationale = false)
+    assertEquals(PermissionAction.OPEN_SETTINGS, viewModel.uiState.value.permissionAction)
+    assertEquals(SDK, history.value)
+
+    // A later launch reads the same device-local record and doesn't prompt into a dead end.
+    val relaunched = newViewModel()
+    collect(relaunched)
+    relaunched.refreshAccess(showRationale = false)
+    assertEquals(PermissionAction.OPEN_SETTINGS, relaunched.uiState.value.permissionAction)
+  }
+
+  @Test
+  fun grantedInSystemSettings_thenRevoked_promptIsOfferedAgain() = runTest {
+    history.recordBlocked(SDK)
+    val viewModel = newViewModel()
+    collect(viewModel)
+    settings.setEnabled(true)
+
+    // App settings changed externally: the user allows notifications there and returns.
+    notifier.access = NotificationAccess.ALLOWED
+    viewModel.refreshAccess(showRationale = false)
+    assertEquals(PermissionAction.NONE, viewModel.uiState.value.permissionAction)
+    assertNull(history.value)
+    assertEquals(listOf("checkNow"), scheduler.calls)
+
+    // Later revoked: the old "blocked" record is gone, so the prompt is tried again.
+    notifier.access = NotificationAccess.PERMISSION_DENIED
+    viewModel.refreshAccess(showRationale = false)
+    assertEquals(PermissionAction.REQUEST, viewModel.uiState.value.permissionAction)
+  }
+
+  @Test
+  fun rationaleFromAndroid_overridesAStaleBlockedRecord() = runTest {
+    history.recordBlocked(SDK)
+    val viewModel = newViewModel()
+    collect(viewModel)
+    viewModel.refreshAccess(showRationale = true)
+    assertEquals(PermissionAction.REQUEST, viewModel.uiState.value.permissionAction)
+    assertNull(history.value)
+  }
+
+  @Test
+  fun blockedRecordFromAnOlderAndroidVersion_isIgnoredAfterUpgrade() = runTest {
+    history.recordBlocked(SDK - 1)
+    val viewModel = newViewModel()
+    collect(viewModel)
+    viewModel.refreshAccess(showRationale = false)
+    assertEquals(PermissionAction.REQUEST, viewModel.uiState.value.permissionAction)
+  }
+
+  @Test
+  fun restoredAppData_withoutDeviceHistory_offersThePrompt() = runTest {
+    // Restored settings (reminders on) arrive without the no-backup permission record.
+    settings.set(ReminderSettings(enabled = true))
+    val viewModel = newViewModel()
+    collect(viewModel)
+    viewModel.refreshAccess(showRationale = false)
+    assertTrue(viewModel.uiState.value.remindersBlocked)
+    assertEquals(PermissionAction.REQUEST, viewModel.uiState.value.permissionAction)
+  }
+
+  @Test
+  fun permissionAction_coversEveryAccessStateAndVersion() {
     val denied = NotificationAccess.PERMISSION_DENIED
-    // Never asked: ask.
-    assertTrue(shouldRequestNotificationPermission(denied, promptShownBefore = false, showRationale = false))
-    // Declined once: Android allows asking once more.
-    assertTrue(shouldRequestNotificationPermission(denied, promptShownBefore = true, showRationale = true))
-    // Declined permanently: send to settings instead of prompting again.
-    assertFalse(shouldRequestNotificationPermission(denied, promptShownBefore = true, showRationale = false))
-    // Already allowed, or blocked in a way a prompt can't fix.
-    for (access in listOf(NotificationAccess.ALLOWED, NotificationAccess.APP_BLOCKED, NotificationAccess.CHANNEL_BLOCKED)) {
-      assertFalse(shouldRequestNotificationPermission(access, promptShownBefore = false, showRationale = true))
+    assertEquals(PermissionAction.REQUEST, notificationPermissionAction(SDK, denied, showRationale = false, blockedHere = false))
+    assertEquals(PermissionAction.REQUEST, notificationPermissionAction(SDK, denied, showRationale = true, blockedHere = true))
+    assertEquals(PermissionAction.OPEN_SETTINGS, notificationPermissionAction(SDK, denied, showRationale = false, blockedHere = true))
+    assertEquals(PermissionAction.NONE, notificationPermissionAction(SDK, NotificationAccess.ALLOWED, showRationale = true, blockedHere = true))
+    // Blocked app-wide or per channel: a prompt can't fix it.
+    for (access in listOf(NotificationAccess.APP_BLOCKED, NotificationAccess.CHANNEL_BLOCKED)) {
+      assertEquals(PermissionAction.OPEN_SETTINGS, notificationPermissionAction(SDK, access, showRationale = true, blockedHere = false))
     }
+    // Android 12 and lower have no notification permission to request.
+    assertEquals(PermissionAction.OPEN_SETTINGS, notificationPermissionAction(32, denied, showRationale = false, blockedHere = false))
+    assertEquals(PermissionAction.OPEN_SETTINGS, notificationPermissionAction(26, NotificationAccess.APP_BLOCKED, showRationale = false, blockedHere = false))
+    assertEquals(PermissionAction.NONE, notificationPermissionAction(26, NotificationAccess.ALLOWED, showRationale = false, blockedHere = false))
+  }
+
+  // ---- Turning reminders off ----
+
+  @Test
+  fun disabling_clearsShowingReminderNotifications() = runTest {
+    notifier.access = NotificationAccess.ALLOWED
+    val today = LocalDate.of(2026, 10, 14)
+    fun due(id: Long) =
+      DueReminder(FoodItem(id = id, name = "Item $id", date = today.plusDays(1), dateType = DateType.EXPIRY, createdAt = Instant.EPOCH), ReminderThreshold.ONE_DAY, 1)
+    notifier.post(ReminderMessage.Single(due(1)))
+    notifier.post(ReminderMessage.Grouped(listOf(due(2), due(3))))
+    assertEquals(setOf(AndroidReminderNotifier.itemTag(1), AndroidReminderNotifier.GROUP_TAG), notifier.showingTags())
+
+    val viewModel = newViewModel()
+    collect(viewModel)
+    viewModel.setRemindersEnabled(true)
+    viewModel.setRemindersEnabled(false)
+
+    assertTrue(notifier.showingTags().isEmpty())
+    assertEquals(listOf("schedule", "cancel"), scheduler.calls)
+  }
+
+  @Test
+  fun enabling_leavesShowingNotificationsAlone() = runTest {
+    notifier.access = NotificationAccess.ALLOWED
+    notifier.showLegacy(AndroidReminderNotifier.itemTag(9), itemId = 9)
+    val viewModel = newViewModel()
+    collect(viewModel)
+    viewModel.setRemindersEnabled(true)
+    assertEquals(setOf(AndroidReminderNotifier.itemTag(9)), notifier.showingTags())
   }
 
   @Test
@@ -192,5 +314,9 @@ class SettingsViewModelTest {
     assertEquals(ReminderStatus.OFF, reminderStatus(enabled = false, NotificationAccess.PERMISSION_DENIED))
     assertEquals(ReminderStatus.ON, reminderStatus(enabled = true, NotificationAccess.ALLOWED))
     assertEquals(ReminderStatus.BLOCKED, reminderStatus(enabled = true, NotificationAccess.CHANNEL_BLOCKED))
+  }
+
+  private companion object {
+    const val SDK = 35
   }
 }

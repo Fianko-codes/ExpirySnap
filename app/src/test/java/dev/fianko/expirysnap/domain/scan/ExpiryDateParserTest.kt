@@ -520,4 +520,135 @@ class ExpiryDateParserTest {
     assertEquals("EXP 25/12/2026\nLOT 42", parse("EXP 25/12/2026\nLOT 42").recognizedText)
     assertFalse(parse("EXP 25/12/2026").recognizedText.isBlank())
   }
+
+  // ---- M4: relative dates, USE BEFORE, two-digit years, MM/YY ---------------------------------
+
+  /** A label followed by a duration describes a relative date; it must not claim the MFG/PKD date. */
+  @Test
+  fun relativeBestBefore_neverTurnsAProductionDateIntoACandidate() {
+    for (text in
+      listOf(
+        "BEST BEFORE 6 MONTHS FROM PKD 08/2026",
+        "BEST BEFORE 9 MONTHS FROM MFG 12/08/2026",
+        "Best before: 12 months from manufacture. MFD 05/2026",
+        "EXP: 24 MTHS FROM MFD 01/08/2026",
+        "USE BEFORE 18 MONTHS FROM PACKAGING PKD 12/08/2026",
+        "BEST BEFORE WITHIN 6 MONTHS OF PKD 08/2026",
+      )) {
+      val result = parse(text)
+      assertTrue(text, result.candidates.isEmpty())
+      assertEquals(text, 1, result.productionDates.size)
+      assertEquals(text, ScanOutcome.ONLY_PRODUCTION_DATES, result.outcome)
+    }
+  }
+
+  @Test
+  fun relativeLabelOnItsOwnLine_productionDateBelowIsStillProduction() {
+    val result = parse("BEST BEFORE 6 MONTHS FROM PKD\nPKD 12/08/2026")
+    assertTrue(result.candidates.isEmpty())
+    assertEquals(DateLabel.PACKED, result.productionDates.single().label)
+  }
+
+  @Test
+  fun relativePhrase_doesNotStopARealExpiryElsewhere() {
+    val result = parse("BEST BEFORE 6 MONTHS FROM MFG\nMFG 25/08/2026 EXP 25/02/2027")
+    assertEquals(exact(2027, 2, 25), result.best!!.value)
+    assertEquals(DateLabel.EXPIRY, result.best!!.label)
+  }
+
+  @Test
+  fun numbersThatAreNotDurations_keepTheLabel() {
+    // "6 MAR" is a date, not "6 months".
+    assertEquals(exact(2027, 3, 6), parse("BEST BEFORE 6 MAR 2027").best!!.value)
+    assertEquals(DateLabel.BEST_BEFORE, parse("BEST BEFORE 6 MAR 2027").best!!.label)
+  }
+
+  @Test
+  fun useBefore_isAUseByLabel() {
+    for (text in listOf("USE BEFORE 18/10/2026", "Use Before: 18 Oct 2026", "USE BEF 18.10.2026")) {
+      val best = parse(text).best!!
+      assertEquals(text, exact(2026, 10, 18), best.value)
+      assertEquals(text, DateLabel.USE_BY, best.label)
+      assertEquals(text, Confidence.CONFIDENT, best.confidence)
+    }
+  }
+
+  @Test
+  fun twoDigitYear_isReadAs20xx_butAlwaysNeedsReview() {
+    for (text in listOf("EXP 25/12/26", "EXP 25 DEC 26", "EXP 25-12-26")) {
+      val best = parse(text).best!!
+      assertEquals(text, exact(2026, 12, 25), best.value)
+      assertTrue(text, best.shortYear)
+      assertEquals(text, Confidence.REVIEW, best.confidence)
+    }
+    val fourDigit = parse("EXP 25/12/2026").best!!
+    assertFalse(fourDigit.shortYear)
+    assertEquals(Confidence.CONFIDENT, fourDigit.confidence)
+  }
+
+  @Test
+  fun twoDigitYear_flagSurvivesOrderResolvedFromOtherDates() {
+    val best = parse("MFG 25/08/26 EXP 03/04/27").best!!
+    assertEquals(exact(2027, 4, 3), best.value)
+    assertEquals(OrderSource.OTHER_DATES, best.orderSource)
+    assertTrue(best.shortYear)
+  }
+
+  @Test
+  fun labelledMonthAndTwoDigitYear_isAMonthToClarify() {
+    val exp = parse("EXP 08/26").best!!
+    assertEquals(ScannedDate.MonthOnly(YearMonth.of(2026, 8)), exp.value)
+    assertTrue(exp.shortYear)
+    assertEquals(Confidence.CLARIFY, exp.confidence)
+    assertNull(exp.exactDate)
+
+    assertEquals(ScannedDate.MonthOnly(YearMonth.of(2027, 9)), parse("BEST BEFORE 09/27").best!!.value)
+  }
+
+  @Test
+  fun unlabelledMonthAndTwoDigitYear_isNotADate() {
+    for (text in listOf("08/26", "NET WT 1/25 KG", "SERVES 3/4", "Ratio 10/20")) {
+      assertTrue(text, parse(text).candidates.isEmpty())
+    }
+  }
+
+  @Test
+  fun monthAndTwoDigitYear_productionAndExpiry() {
+    val result = parse("MFG 08/26 EXP 07/27")
+    assertEquals(ScannedDate.MonthOnly(YearMonth.of(2027, 7)), result.best!!.value)
+    assertEquals(ScannedDate.MonthOnly(YearMonth.of(2026, 8)), result.productionDates.single().value)
+  }
+
+  @Test
+  fun monthYearPatterns_neverSplitAFullDate() {
+    for (text in listOf("EXP 25/12/26", "EXP 12/2026", "EXP 25/12/2026")) {
+      assertTrue(text, parse(text).candidates.none { it.value is ScannedDate.MonthOnly && it.value != ScannedDate.MonthOnly(YearMonth.of(2026, 12)) })
+    }
+    assertEquals(exact(2026, 12, 25), parse("EXP 25/12/26").best!!.value)
+  }
+
+  @Test
+  fun sameDatePrintedTwice_isOneCandidate() {
+    val result = parse("EXP 25/12/2026\nBEST BEFORE 25.12.2026\n25/12/2026")
+    assertEquals(1, result.candidates.size)
+    assertEquals(exact(2026, 12, 25), result.best!!.value)
+  }
+
+  /** ML Kit may return blocks out of reading order; layout, not list order, pairs them. */
+  @Test
+  fun outOfOrderLines_arePairedByPosition() {
+    val text =
+      RecognizedText(
+        listOf(
+          TextLine("25/02/2027", TextBounds(220, 200, 400, 230)),
+          TextLine("25/08/2026", TextBounds(220, 100, 400, 130)),
+          TextLine("EXP", TextBounds(100, 200, 180, 230)),
+          TextLine("MFG", TextBounds(100, 100, 180, 130)),
+        )
+      )
+    val result = parse(text)
+    assertEquals(exact(2027, 2, 25), result.best!!.value)
+    assertEquals(DateLabel.EXPIRY, result.best!!.label)
+    assertEquals(exact(2026, 8, 25), result.productionDates.single().value)
+  }
 }
