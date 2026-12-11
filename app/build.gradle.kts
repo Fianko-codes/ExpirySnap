@@ -1,9 +1,23 @@
+import java.util.Properties
+
 plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.compose.compiler)
   alias(libs.plugins.kotlin.serialization)
   alias(libs.plugins.ksp)
   alias(libs.plugins.androidx.room)
+}
+
+// Release signing is read from a file OUTSIDE the repository. Default location:
+// ~/.config/expirysnap/keystore.properties (override with -Pexpirysnap.signing=<path>).
+// Keys: storeFile, storePassword, keyAlias, keyPassword. If the file is missing,
+// release builds are produced unsigned instead of failing.
+val releaseSigningFile = file(
+    providers.gradleProperty("expirysnap.signing").orNull
+        ?: "${System.getProperty("user.home")}/.config/expirysnap/keystore.properties"
+)
+val releaseSigning: Properties? = releaseSigningFile.takeIf { it.isFile }?.let { f ->
+    Properties().apply { f.inputStream().use { load(it) } }
 }
 
 android {
@@ -14,14 +28,26 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = 1
-        versionName = "1.0"
+        versionName = "1.0.0-beta01"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    signingConfigs {
+        if (releaseSigning != null) {
+            create("release") {
+                storeFile = file(releaseSigning.getProperty("storeFile"))
+                storePassword = releaseSigning.getProperty("storePassword")
+                keyAlias = releaseSigning.getProperty("keyAlias")
+                keyPassword = releaseSigning.getProperty("keyPassword")
+            }
+        }
     }
 
     buildTypes {
         release {
+            if (releaseSigning != null) signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = false
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
         }
     }
     compileOptions {

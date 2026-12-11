@@ -53,7 +53,7 @@ user sees and what to do about it. Severity: **High** = could mislead about a da
 |---|---|---|---|
 | A1 | **Real hardware:** one phone only (POCO X6, HyperOS, Android 16), where the M4 device suite passed 32/32. The UI audit ran mostly on emulators (Android 15 and 12), including emulated small (360×640 dp) and tablet (800×1280 dp) windows. No Android 8–11 run, and no foldable or real tablet. | Medium | See `TEST_MATRIX.md`. |
 | A2 | English only. Dates are formatted with the device locale; other UI text isn't translated. | Low | — |
-| A3 | Release build is not minified (R8 off) and has no `proguard-rules.pro`; signing is not configured in the repository (by design). | Low | See `RELEASE_CHECKLIST.md`. |
+| A3 | Release build is not minified (R8 off) and has no `proguard-rules.pro`. The signing key lives outside the repository (by design), so only a machine with `~/.config/expirysnap/keystore.properties` can produce signed releases. | Low | See `RELEASE_CHECKLIST.md`. |
 | A4 | ExpirySnap does not judge food safety. Best-before is a quality date; use-by/expiry dates are shown as recorded. | — | Stated in-app and in the store description. |
 | A5 | **The launcher icon is the Android Studio template placeholder** (green grid with the Android robot), seen in system settings during M4. No branded icon exists. | Medium | Release blocker for a public listing; see `RELEASE_CHECKLIST.md` §7 for icon requirements. |
 | A6 | On large screens the list is not width-limited, so rows stretch across a tablet window. Everything works; it just isn't tailored. | Low | Optional polish: cap content width (e.g. 640dp) on wide windows. |

@@ -10,11 +10,11 @@ by the owner. Do not commit signing keys, keystore passwords or `local.propertie
 |---|---|---|
 | Application ID | `dev.fianko.expirysnap` | ✅ Final. Never change after the first Play upload. |
 | App label | "ExpirySnap" (`@string/app_name`) | ✅ |
-| versionCode / versionName | `1` / `"1.0"` (`app/build.gradle.kts`) | ☐ Decide the beta naming (e.g. `1.0.0-beta01`). Every Play upload needs a higher versionCode. |
+| versionCode / versionName | `1` / `"1.0.0-beta01"` (`app/build.gradle.kts`) | ✅ First beta, tagged `v1.0.0-beta01`. Every later upload needs a higher versionCode. |
 | minSdk / targetSdk / compileSdk | 26 / 36 / 36 | ✅ targetSdk 36 meets current Play requirements for new apps (check the Play Console notice at upload time). minSdk unchanged. |
-| Release build type | `isMinifyEnabled = false`; references `proguard-rules.pro`, which does not exist | ☐ Optional for beta. If enabling R8, add `app/proguard-rules.pro`, then run the full device suite on a minified build. Navigation keys use kotlinx.serialization, and Room and ML Kit ship consumer rules. |
+| Release build type | `isMinifyEnabled = false`; only the default optimize rules are referenced | ☐ Optional for beta. If enabling R8, add `app/proguard-rules.pro` and reference it, then run the full device suite on a minified build. Navigation keys use kotlinx.serialization, and Room and ML Kit ship consumer rules. |
 | Debuggable | `false` for release (AGP default) | ✅ |
-| Signing | No signing config in the repository (intended) | ☐ Use Play App Signing. Create an upload key **outside** the repo and keep its password out of version control. |
+| Signing | Upload key kept **outside** the repo at `~/.config/expirysnap/` (`expirysnap-upload.jks` + `keystore.properties`), read by Gradle; override the path with `-Pexpirysnap.signing=<file>`. Without the file, release builds are unsigned. Cert SHA-256 `F4:E9:3E:2E:…:52:96:DD`. | ✅ v1.0.0-beta01 APK signed (v2 scheme). ☐ **Back up both files offline**: losing them means existing installs can't be updated. ☐ Enrol in Play App Signing when uploading the AAB. |
 | Launcher icon | Adaptive icon with monochrome layer (`mipmap-anydpi/ic_launcher.xml`), but its artwork is **the Android Studio template placeholder** (green grid + Android robot) | ☐ **Blocker for a public listing.** See §7 for icon requirements. No branding was invented in M4. |
 
 ## 2. Manifest and permissions
